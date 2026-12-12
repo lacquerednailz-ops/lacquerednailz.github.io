@@ -116,6 +116,7 @@ function doPost(e) {
   try {
     var body = JSON.parse(e.postData.contents);
     if (body.action === 'order') return json_(saveOrder_(body.order || {}));
+    if (String(body.action).indexOf('admin_') === 0) return json_(admin_(body));
     return json_({ ok: false, error: 'Unknown action' });
   } catch (err) {
     console.error(err);
@@ -168,7 +169,7 @@ function saveOrder_(o) {
   lock.waitLock(20000);
   try {
     var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName('Orders');
-    var id = 'LN-' + (1000 + Math.max(1, sh.getLastRow()));          // LN-1001, LN-1002…
+    var id = nextId_(sh);                                             // LN-1001, LN-1002…
 
     var inspo = savePhotos_(id, 'inspo', o.inspo, 5);
     var sizing = savePhotos_(id, 'sizing', o.sizingPhotos, 4);
@@ -214,6 +215,193 @@ function savePhotos_(id, kind, photos, max) {
   return { folderUrl: f.getUrl() };
 }
 
+
+/* ------------------------------------------------------------------ */
+/* Admin dashboard (admin.html) — every call needs the dashboard password */
+/* Set it once: Lacquered Nailz menu → Set dashboard password.          */
+/* ------------------------------------------------------------------ */
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('Lacquered Nailz')
+    .addItem('Set dashboard password', 'setAdminPassword')
+    .addItem('Run setup', 'setup')
+    .addToUi();
+}
+
+function setAdminPassword() {
+  var ui = SpreadsheetApp.getUi();
+  var r = ui.prompt('Dashboard password', 'Choose a password for your admin dashboard (8+ characters):', ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  var pw = r.getResponseText().trim();
+  if (pw.length < 8) { ui.alert('Use at least 8 characters.'); return; }
+  PropertiesService.getScriptProperties().setProperty('ADMIN_PASSWORD', pw);
+  ui.alert('Saved. Use this password to sign in to your dashboard.');
+}
+
+var EXTRA_HEADERS = ['Invoice link', 'Paid on'];
+var DUE_DAYS = { 'Collection set': 14, 'Custom': 14, 'Sizing kit': 3, 'Replacement': 7 };
+
+function nextId_(sh) {
+  var n = sh.getLastRow() - 1, max = 1000;
+  if (n > 0) sh.getRange(2, 1, n, 1).getValues().forEach(function (r) {
+    var m = /^LN-(\d+)$/.exec(String(r[0])); if (m) max = Math.max(max, Number(m[1]));
+  });
+  return 'LN-' + (max + 1);
+}
+
+function ordersSheet_() {
+  var sh = SpreadsheetApp.getActive().getSheetByName('Orders');
+  var h = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+  EXTRA_HEADERS.forEach(function (x) {
+    if (h.indexOf(x) < 0) { sh.getRange(1, h.length + 1).setValue(x).setFontWeight('bold'); h.push(x); }
+  });
+  return { sh: sh, h: h };
+}
+
+function readOrders_() {
+  var o = ordersSheet_(), n = o.sh.getLastRow() - 1;
+  if (n < 1) return [];
+  return o.sh.getRange(2, 1, n, o.h.length).getValues().map(function (r, i) {
+    var x = { _row: i + 2 };
+    o.h.forEach(function (k, j) { var v = r[j]; x[k] = v instanceof Date ? v.toISOString() : v; });
+    return x;
+  }).filter(function (x) { return x['Order ID']; });
+}
+
+function findOrder_(id) {
+  var list = readOrders_();
+  for (var i = 0; i < list.length; i++) if (list[i]['Order ID'] === id) return list[i];
+  return null;
+}
+
+function writeOrder_(row, set) {
+  var o = ordersSheet_();
+  Object.keys(set).forEach(function (k) {
+    var c = o.h.indexOf(k);
+    if (c < 0 || k === 'Order ID') return;
+    var v = set[k];
+    if ((k === 'Due date' || k === 'Paid on') && v) v = new Date(v);
+    if (k === 'Quote' && v !== '' && v != null) v = Number(String(v).replace(/[^0-9.]/g, '')) || '';
+    o.sh.getRange(row, c + 1).setValue(v);
+  });
+}
+
+function addBusinessDays_(d, n) {
+  d = new Date(d.getTime());
+  while (n > 0) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0 && d.getDay() !== 6) n--; }
+  return d;
+}
+
+// Fills in Paid, Paid on and Due date when an order becomes paid
+function applyPaid_(ord, set) {
+  if (['Paid', 'In production'].indexOf(set.Status) < 0 || ord.Paid === true) return set;
+  set.Paid = true;
+  if (!ord['Paid on']) set['Paid on'] = new Date().toISOString();
+  if (!ord['Due date'] && !set['Due date']) set['Due date'] = addBusinessDays_(new Date(), DUE_DAYS[ord.Type] || 14).toISOString();
+  return set;
+}
+
+function admin_(b) {
+  var pw = PropertiesService.getScriptProperties().getProperty('ADMIN_PASSWORD');
+  if (!pw) return { ok: false, error: 'no_password', message: 'Set a dashboard password first (Lacquered Nailz menu in the Sheet).' };
+  if (b.password !== pw) { Utilities.sleep(800); return { ok: false, error: 'bad_password' }; }
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    switch (b.action) {
+      case 'admin_login': return { ok: true };
+      case 'admin_list': return { ok: true, orders: readOrders_(), expenses: readExpenses_(), sheetUrl: SpreadsheetApp.getActive().getUrl() };
+      case 'admin_update': {
+        var ord = findOrder_(b.id); if (!ord) return { ok: false, error: 'Order not found' };
+        writeOrder_(ord._row, applyPaid_(ord, b.set || {}));
+        return { ok: true, order: findOrder_(b.id) };
+      }
+      case 'admin_email': {
+        var o2 = findOrder_(b.id); if (!o2) return { ok: false, error: 'Order not found' };
+        var set = applyPaid_(o2, b.set || {});
+        writeOrder_(o2._row, set);
+        var fresh = findOrder_(b.id);
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(fresh.Email || ''))) return { ok: true, order: fresh, emailed: false };
+        sendUpdate_(fresh, b.kind);
+        return { ok: true, order: fresh, emailed: true };
+      }
+      case 'admin_add': return addManual_(b.order || {});
+      case 'admin_expense': {
+        var ex = b.expense || {};
+        if (!ex.item || !(Number(ex.amount) > 0)) return { ok: false, error: 'Add an item and amount' };
+        var es = SpreadsheetApp.getActive().getSheetByName('Expenses');
+        es.appendRow([ex.date ? new Date(ex.date) : new Date(), clip_(ex.item, 200), clip_(ex.category, 60), Number(ex.amount), clip_(ex.vendor, 80), clip_(ex.notes, 300)]);
+        return { ok: true, expenses: readExpenses_() };
+      }
+    }
+    return { ok: false, error: 'Unknown action' };
+  } finally {
+    try { lock.releaseLock(); } catch (x) {}
+  }
+}
+
+function readExpenses_() {
+  var sh = SpreadsheetApp.getActive().getSheetByName('Expenses');
+  if (!sh || sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 6).getValues().filter(function (r) { return r[1] || r[3]; }).map(function (r) {
+    return { date: r[0] instanceof Date ? r[0].toISOString() : r[0], item: r[1], category: r[2], amount: Number(r[3]) || 0, vendor: r[4], notes: r[5] };
+  });
+}
+
+function addManual_(m) {
+  if (!m.name) return { ok: false, error: 'Add a name' };
+  var o = ordersSheet_(), sh = o.sh, id = nextId_(sh);
+  var paid = m.paid === true;
+  var set = {
+    'Order ID': id, 'Submitted': new Date(), 'Status': paid ? 'Paid' : (m.quote ? 'Quoted' : 'New'), 'Source': m.source || 'Instagram DM',
+    'Type': m.type || 'Custom', 'Design': clip_(m.design, 400), 'Shape': m.shape || '', 'Length': m.length || '',
+    'Sizes': clip_(m.sizes, 200), 'Notes': clip_(m.notes, 2000), 'Name': clip_(m.name, 120), 'Email': clip_(m.email, 120),
+    'Instagram': clip_(m.instagram, 60), 'Delivery': m.delivery || '', 'Address': clip_(m.address, 400),
+    'Quote': m.quote ? Number(String(m.quote).replace(/[^0-9.]/g, '')) || '' : '', 'Paid': paid
+  };
+  if (paid) { set['Paid on'] = new Date(); set['Due date'] = m.due ? new Date(m.due) : addBusinessDays_(new Date(), DUE_DAYS[set.Type] || 14); }
+  else if (m.due) set['Due date'] = new Date(m.due);
+  sh.appendRow(o.h.map(function (k) { return set[k] !== undefined ? set[k] : ''; }));
+  return { ok: true, order: findOrder_(id) };
+}
+
+/* Customer update emails sent from the dashboard */
+function sendUpdate_(o, kind) {
+  var first = String(o.Name || '').split(' ')[0] || 'there', id = o['Order ID'];
+  var due = o['Due date'] ? Utilities.formatDate(new Date(o['Due date']), Session.getScriptTimeZone(), 'EEEE, MMM d') : '';
+  var money = o.Quote !== '' && o.Quote != null ? '$' + Number(o.Quote).toFixed(Number(o.Quote) % 1 ? 2 : 0) : '';
+  var T = {
+    quote: { subj: 'Your Lacquered Nailz quote (' + id + ')', head: 'YOUR QUOTE',
+      h1: 'Your quote is ready, ' + first + ' ♡',
+      body: '<p style="margin:0 0 18px;text-align:center;font:15px/1.55 ' + SANS + ';color:' + C.muted + '">Here\'s the total for your order. Your order is confirmed and production starts once it\'s paid in full.</p>' +
+        bigBox_('TOTAL', money || 'See invoice') +
+        (o['Invoice link'] ? '<div style="text-align:center;margin:0 0 8px">' + button_('Pay invoice', o['Invoice link']) + '</div>' : '<p style="margin:0;text-align:center;font:14px ' + SANS + ';color:' + C.muted + '">Your invoice is on its way in a separate email.</p>') },
+    paid: { subj: 'Payment received — your set is in the works (' + id + ')', head: 'PAYMENT RECEIVED',
+      h1: 'Thank you, ' + first + ' ♡',
+      body: '<p style="margin:0 0 18px;text-align:center;font:15px/1.55 ' + SANS + ';color:' + C.muted + '">Your payment is in and your set is officially in production.</p>' +
+        (due ? bigBox_('ESTIMATED READY BY', due) : '') +
+        '<p style="margin:0;text-align:center;font:13px ' + SANS + ';color:' + C.muted + '">Processing time doesn\'t include shipping. I\'ll let you know if anything changes.</p>' },
+    ready: { subj: 'Your order is ready for pickup (' + id + ')', head: 'READY FOR PICKUP',
+      h1: 'Your set is ready, ' + first + ' ♡',
+      body: '<p style="margin:0;text-align:center;font:15px/1.55 ' + SANS + ';color:' + C.muted + '">Your order is ready for pickup in the South Bay. I\'ll reach out to set up a time, or reply to this email with what works for you.</p>' },
+    shipped: { subj: 'Your Lacquered Nailz order shipped (' + id + ')', head: 'ON ITS WAY',
+      h1: 'Your set is on its way, ' + first + ' ♡',
+      body: '<p style="margin:0 0 18px;text-align:center;font:15px/1.55 ' + SANS + ';color:' + C.muted + '">Your order is packed and shipped. Follow the application and removal card in your box for the best wear.</p>' +
+        (o['Tracking #'] ? bigBox_('TRACKING NUMBER', String(o['Tracking #'])) : '') +
+        '<p style="margin:0;text-align:center;font:13px ' + SANS + ';color:' + C.muted + '">If it arrives damaged, defective or incorrect, contact me within 48 hours of delivery with photos.</p>' }
+  }[kind];
+  if (!T) return;
+  var body = '<img src="cid:star" width="84" alt="" style="display:block;width:84px;height:auto;margin:0 auto 10px">' +
+    '<h1 style="margin:0 0 10px;text-align:center;font:600 22px ' + "'Cinzel'," + SERIF + ';color:' + C.obsidian + '">' + h_(T.h1).replace('♡', '&#9825;') + '</h1>' + T.body +
+    '<p style="margin:22px 0 0;text-align:center;font:13px ' + SANS + ';color:' + C.muted + '">Order ' + h_(id) + ' · Questions? Just reply to this email.</p>';
+  MailApp.sendEmail({ to: o.Email, subject: T.subj, htmlBody: shell_(T.h1, T.head, body), body: T.h1 + '\n\nOrder ' + id,
+    name: SHOP.name, replyTo: ownerEmail_(), inlineImages: images_() });
+}
+
+function bigBox_(label, value) {
+  return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px"><tr><td align="center" bgcolor="' + C.porcelain + '" style="padding:16px;border-radius:14px;background:' + C.porcelain + ';border:1px solid ' + C.line + '">' +
+    '<div style="font:600 11px ' + SANS + ';letter-spacing:2px;color:' + C.amethyst + '">' + h_(label) + '</div>' +
+    '<div style="margin-top:6px;font:600 24px ' + "'Cinzel'," + SERIF + ';letter-spacing:2px;color:' + C.obsidian + '">' + h_(value) + '</div></td></tr></table>';
+}
 
 /* ------------------------------------------------------------------ */
 /* Emails (branded HTML, with a plain-text fallback)                   */

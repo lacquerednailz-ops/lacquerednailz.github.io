@@ -31,3 +31,12 @@ Leave it empty to test without saving anything (demo mode).
 - **Prices:** edit column C of the **Prices** tab. Blank means "Price TBA". No code changes.
 - **Backend code changes:** after editing Code.gs, go to **Deploy → Manage deployments → ✏️ → Version: New version → Deploy**. The URL stays the same.
 - **Form changes:** upload the new `index.html` to the repo, replacing the old one.
+
+## 4. Admin dashboard (admin.html)
+1. Paste the newest `Code.gs` into Apps Script, save, and reload the Google Sheet.
+2. A **Lacquered Nailz** menu appears in the Sheet. Choose **Set dashboard password** and pick one (8+ characters).
+3. **Deploy → Manage deployments → ✏️ → Version: New version → Deploy.**
+4. Upload `admin.html` to the GitHub repo next to `index.html`.
+5. Open `https://<username>.github.io/admin.html` on your phone, sign in, and add it to your home screen.
+
+The page itself is public, but nothing shows without the password. The password is saved on your phone after you sign in; use Sign out (on the Sales screen) on shared devices.
