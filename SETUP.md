@@ -23,7 +23,7 @@ Leave it empty to test without saving anything (demo mode).
 
 ## 3. Put it online (GitHub Pages, free)
 1. In the new GitHub account, create a **public** repo, e.g. `lacquered-nailz`.
-2. **Add file → Upload files**: upload `index.html` (and the `apps-script` folder as a backup copy). Commit.
+2. **Add file → Upload files**: upload `index.html` and `admin.html`. Commit. Do **not** upload `Code.gs`: it holds your dashboard password and the repo is public.
 3. **Settings → Pages →** Source: *Deploy from a branch*, Branch: `main`, folder `/ (root)`. Save.
 4. After a minute your link is `https://<username>.github.io/lacquered-nailz/`. Put that in your Instagram bio.
 
@@ -40,3 +40,8 @@ Leave it empty to test without saving anything (demo mode).
 5. Open `https://<username>.github.io/admin.html` on your phone, sign in, and add it to your home screen.
 
 The page itself is public, but nothing shows without the password. The password is saved on your phone after you sign in; use Sign out (on the Sales screen) on shared devices.
+
+## 5. Payments (Venmo / PayPal)
+1. Run **setup** once more (Lacquered Nailz menu → Run setup). It adds a **Settings** tab.
+2. In **Settings**, fill in your Venmo username (no @), your PayPal.me name, and your Instagram handle.
+3. Invoices from the dashboard now include Venmo and PayPal buttons with the amount and order number filled in, plus a PDF copy saved to the order's folder.

@@ -89,7 +89,8 @@ input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{out
 .nav button[aria-current="page"]{color:var(--obsidian);font-weight:600}
 .nav .add{justify-self:center;width:58px;height:58px;border-radius:29px;background:var(--obsidian);box-shadow:0 8px 22px rgba(21,18,24,.3)}
 /* sheet */
-.sheet{position:fixed;inset:0;z-index:20;background:var(--porcelain);overflow-y:auto;animation:up .25s cubic-bezier(.2,.8,.2,1)}
+.sheet{position:fixed;inset:0;z-index:20;background:var(--porcelain);overflow-y:auto}
+.sheet.anim{animation:up .25s cubic-bezier(.2,.8,.2,1)}
 @keyframes up{from{transform:translateY(40px);opacity:0}}
 .sheet .wrap{padding-bottom:40px}
 .sec{padding:16px;display:flex;flex-direction:column;gap:12px}
@@ -131,12 +132,12 @@ var GROUPS = {
   done: {t:"Done", st:["Shipped","Picked up","Cancelled"]}
 };
 var STEP_OF = {"New":0,"Quoted":1,"Invoiced":1,"Paid":2,"In production":3,"Ready":4,"Shipped":5,"Picked up":5,"Cancelled":-1};
-var STEPS = ["QUOTED","PAID","MAKING","READY","DONE"];
+var STEPS = ["INVOICED","PAID","MAKING","READY","DONE"];
 var TYPES = ["Collection set","Custom","Sizing kit","Replacement"];
 var SHAPES = ["","Square","Almond","Coffin","Stiletto","Round"];
 var LENGTHS = ["","Short","Medium","Long"];
 
-var S = {pw:"", orders:[], expenses:[], sheetUrl:"", view:"home", tab:"todo", q:"", open:null, add:null, busy:false, loaded:false, confirmCancel:false, expOpen:false};
+var S = {pw:"", orders:[], expenses:[], settings:{}, prices:{}, inv:null, sheetUrl:"", view:"home", tab:"todo", q:"", open:null, add:null, busy:false, loaded:false, confirmCancel:false, expOpen:false};
 try{S.pw=localStorage.getItem("ln_admin_pw")||""}catch(e){}
 var app=document.getElementById("app");
 
@@ -164,7 +165,7 @@ function summary(o){
 function amount(o){return num(o.Quote)||0}
 function nextAction(o){
   switch(o.Status){
-    case "New":return "Send quote";
+    case "New":return "Send invoice";
     case "Quoted":case "Invoiced":return "Mark paid";
     case "Paid":return "Start making";
     case "In production":return o.Delivery==="Pickup"?"Mark ready":"Ship it";
@@ -202,11 +203,11 @@ function api(action, body){
 }
 function toast(msg,err){var t=document.getElementById("toast");t.textContent=msg;t.className="toast"+(err?" err":"");t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(function(){t.hidden=true},3200)}
 function load(quiet){
-  return api("admin_list").then(function(j){S.orders=j.orders||[];S.expenses=j.expenses||[];S.sheetUrl=j.sheetUrl||"";S.loaded=true;
+  return api("admin_list").then(function(j){S.orders=j.orders||[];S.expenses=j.expenses||[];S.settings=j.settings||{};S.prices=j.prices||{};S.sheetUrl=j.sheetUrl||"";S.loaded=true;
     if(S.open)S.open=S.orders.filter(function(o){return o["Order ID"]===S.open["Order ID"]})[0]||null;render()})
   .catch(function(e){if(e.code==="bad_password"||e.code==="no_password"){S.pw="";try{localStorage.removeItem("ln_admin_pw")}catch(x){}render(e.message==="bad_password"?"Wrong password.":e.message)}else if(!quiet)toast("Couldn't load orders: "+e.message,true)});
 }
-function replaceOrder(o){S.orders=S.orders.map(function(x){return x["Order ID"]===o["Order ID"]?o:x});if(S.open&&S.open["Order ID"]===o["Order ID"])S.open=o}
+function replaceOrder(o){S.editingInv=null;S.orders=S.orders.map(function(x){return x["Order ID"]===o["Order ID"]?o:x});if(S.open&&S.open["Order ID"]===o["Order ID"])S.open=o}
 
 /* ---------------- Views ---------------- */
 function vLogin(msg){
@@ -228,8 +229,8 @@ function needs(){
   var out=[];
   S.orders.forEach(function(o){
     var n=daysTo(o["Due date"]);
-    if(o.Status==="New")out.push({o:o,p:1,t:(o.Type==="Custom"?"Quote ":"Confirm & invoice ")+(o.Name||"order"),s:summary(o),b:o.Type==="Custom"||o.Type==="Replacement"?"Quote":"Invoice"});
-    else if(o.Status==="Quoted"||o.Status==="Invoiced")out.push({o:o,p:2,t:"Did "+(String(o.Name||"they").split(" ")[0])+" pay?",s:(o.Source&&o.Source!=="Order form"?o.Source+" · ":"")+"quoted "+money(amount(o)),b:"Mark paid"});
+    if(o.Status==="New")out.push({o:o,p:1,t:"Invoice "+(o.Name||"order"),s:summary(o),b:"Invoice"});
+    else if(o.Status==="Quoted"||o.Status==="Invoiced")out.push({o:o,p:2,t:"Did "+(String(o.Name||"they").split(" ")[0])+" pay?",s:(o.Source&&o.Source!=="Order form"?o.Source+" · ":"")+"invoiced "+money(amount(o)),b:"Mark paid"});
     else if(["Paid","In production","Ready"].indexOf(o.Status)>=0&&n!=null&&n<=3)out.push({o:o,p:n<0?0:3,t:(n<0?"Overdue: ":"Due "+fmtDay(o["Due date"])+": ")+(o.Name||""),s:summary(o),b:nextAction(o)});
   });
   return out.sort(function(a,b){return a.p-b.p}).slice(0,5);
@@ -274,22 +275,54 @@ function rowHtml(o){
     (due!=null&&due<0?'<span class="pill dark">Late</span>':'')+'</span></span></button>';
 }
 
+/* Invoices */
+function defaultItems(o){
+  try{var a=JSON.parse(o["Invoice items"]||"[]");if(a.length)return a.map(function(x){return {d:x.d,a:String(x.a)}})}catch(e){}
+  var items=[], est=num(o.Estimate);
+  if(o.Type==="Collection set"&&o.Design)String(o.Design).split(";").forEach(function(s){s=s.trim();if(s&&s.indexOf("Also asked about")!==0)items.push({d:s,a:""})});
+  if(!items.length)items.push({d:(o.Type||"Order")+(o.Tier?" · "+o.Tier:o.Design?" · "+o.Design:""),a:o.Quote||(est&&o.Type!=="Collection set"?"":"")});
+  if(o.Type==="Sizing kit"&&S.prices.sizing_kit!=null)items[0].a=String(S.prices.sizing_kit);
+  if(o.Type==="Custom"&&o.Tier){var k={"I":"tier_1","II":"tier_2","III":"tier_3","IV":"tier_4"}[(String(o.Tier).match(/Tier (I{1,3}|IV)/)||[])[1]];if(k&&S.prices[k]!=null&&!items[0].a)items[0].a=String(S.prices[k])}
+  if(o.Delivery==="Ship")items.push({d:"Shipping",a:S.prices.shipping!=null?String(S.prices.shipping):""});
+  return items;
+}
+function invTotal(items){return items.reduce(function(s,x){return s+num(x.a)},0)}
+function payLinks(total,id){var s=S.settings,out=[],amt=total.toFixed(2);
+  if(s.venmo)out.push({n:"Venmo",u:"https://venmo.com/"+encodeURIComponent(s.venmo)+"?txn=pay&amount="+amt+"&note="+encodeURIComponent("Lacquered Nailz "+id)});
+  if(s.paypal)out.push({n:"PayPal",u:"https://www.paypal.com/paypalme/"+encodeURIComponent(s.paypal)+"/"+amt+"USD"});
+  return out}
+function dmText(o,items){var tot=invTotal(items),first=String(o.Name||"").split(" ")[0];
+  return "Hi "+first+"! Here's your Lacquered Nailz invoice for "+o["Order ID"]+" ♡\n\n"+items.map(function(x){return "• "+x.d+" — "+money(num(x.a))}).join("\n")+
+    "\nTotal: "+money(tot)+"\n\n"+payLinks(tot,o["Order ID"]).map(function(l){return l.n+": "+l.u}).join("\n")+
+    "\n\nPlease put "+o["Order ID"]+" in the payment note. Your order starts as soon as it's paid ♡"}
+function invEditor(o){
+  var items=S.inv, tot=invTotal(items), hasEmail=/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(o.Email||"")), ready=S.settings.venmo||S.settings.paypal;
+  return '<div class="sec card"><h2 class="cz">Invoice</h2>'+
+    items.map(function(x,i){return '<div style="display:grid;grid-template-columns:1fr 92px 36px;gap:8px;align-items:center">'+
+      '<input aria-label="Item" data-inv="'+i+'" data-k="d" value="'+esc(x.d)+'" placeholder="Item">'+
+      '<input aria-label="Price" data-inv="'+i+'" data-k="a" inputmode="decimal" value="'+esc(x.a)+'" placeholder="$">'+
+      '<button type="button" class="iconbtn" style="width:36px;height:36px" aria-label="Remove line" data-invrm="'+i+'">×</button></div>'}).join("")+
+    '<button type="button" class="link" data-invadd style="align-self:flex-start">+ Add a line</button>'+
+    '<div style="display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding-top:10px"><span class="cz">Total</span><b class="bl" style="font-size:30px" id="invTotal">'+money(tot)+'</b></div>'+
+    '<label class="f">Due date <span class="muted" style="font-weight:400">(optional, set automatically when paid)</span><input id="f-due" type="date" value="'+esc(isoDay(o["Due date"]))+'"></label>'+
+    (ready?'':'<p class="note">Add your Venmo and PayPal names in the <b>Settings</b> tab of your Sheet so invoices include pay buttons.</p>')+
+    (hasEmail?'<button class="btn" type="button" data-do="invoice">Email invoice to '+esc(String(o.Name||"").split(" ")[0])+'</button>':'<p class="note">No email on this order. Save it, then copy the message below into their DMs.</p><button class="btn" type="button" data-do="invoicesave">Save invoice</button>')+
+    '<button class="btn alt" type="button" data-do="copydm">Copy invoice for DMs</button>'+
+    '<button class="link" type="button" data-do="paidnow" style="align-self:center">They already paid</button></div>';
+}
+
 /* Order detail */
 function kv(k,v){return v===""||v==null?"":'<div class="kv"><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>'}
 function vOrder(o){
   var st=o.Status, hasEmail=/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(o.Email||"")), act="";
   var noMail=hasEmail?'':'<p class="note">No email on this order, so nothing is sent. Message them on '+esc(o.Source||"Instagram")+' instead.</p>';
-  if(st==="New")act='<div class="sec card"><h2 class="cz">Send a quote</h2>'+
-    '<div class="row2"><label class="f">Total ($)<input id="f-quote" inputmode="decimal" value="'+esc(o.Quote||num(o.Estimate)||"")+'" placeholder="e.g. 45"></label>'+
-    '<label class="f">Due date<input id="f-due" type="date" value="'+esc(isoDay(o["Due date"]))+'"></label></div>'+
-    '<label class="f">Invoice link <span class="muted" style="font-weight:400">(optional: Square, PayPal, Stripe…)</span><input id="f-inv" type="url" inputmode="url" value="'+esc(o["Invoice link"]||"")+'" placeholder="https://"></label>'+
-    '<p class="muted" style="margin:0;font-size:13px">Leave due date blank and it\'s set automatically when they pay.</p>'+noMail+
-    '<button class="btn" type="button" data-do="quote">'+(hasEmail?"Email quote to "+esc(String(o.Name||"").split(" ")[0]):"Save quote")+'</button>'+
-    '<button class="btn alt" type="button" data-do="paidnow">They already paid</button></div>';
+  if(st==="New")act=invEditor(o);
   else if(st==="Quoted"||st==="Invoiced")act='<div class="sec card"><h2 class="cz">Waiting on payment</h2>'+
-    '<p style="margin:0;font-size:15px">Quoted <b>'+money(amount(o))+'</b>'+(o["Invoice link"]?' · <a href="'+esc(o["Invoice link"])+'" target="_blank" rel="noopener">invoice</a>':'')+'</p>'+noMail+
+    '<p style="margin:0;font-size:15px">Invoiced <b>'+money(amount(o))+'</b>. Check Venmo or PayPal for a payment with <b>'+esc(o["Order ID"])+'</b> in the note.</p>'+noMail+
     '<button class="btn" type="button" data-do="paid">'+(hasEmail?"Mark paid & email them":"Mark paid")+'</button>'+
-    (hasEmail?'<button class="btn alt" type="button" data-do="paidquiet">Mark paid, no email</button>':'')+'</div>';
+    (hasEmail?'<button class="btn alt" type="button" data-do="paidquiet">Mark paid, no email</button>':'')+
+    '<div style="display:flex;gap:16px;justify-content:center">'+(hasEmail?'<button class="link" type="button" data-do="resend">Resend</button>':'')+'<button class="link" type="button" data-do="copydm">Copy for DMs</button>'+
+    '<button class="link" type="button" data-do="editinv">Edit</button></div></div>';
   else if(st==="Paid")act='<div class="sec card"><h2 class="cz">Paid ♡</h2><p style="margin:0;font-size:15px">Due <b>'+esc(fmtDay(o["Due date"])||"—")+'</b></p>'+
     '<button class="btn" type="button" data-do="making">Start making</button></div>';
   else if(st==="In production"||st==="Ready"){
@@ -300,7 +333,7 @@ function vOrder(o){
       '<button class="btn" type="button" data-do="shipped">'+(hasEmail?"Mark shipped & email tracking":"Mark shipped")+'</button></div>';
   }
   var addr=o.Delivery==="Ship"?o.Address:"";
-  return '<div class="sheet" role="dialog" aria-label="Order '+esc(o["Order ID"])+'"><div class="wrap">'+
+  return '<div class="sheet'+(S.anim?' anim':'')+'" role="dialog" aria-label="Order '+esc(o["Order ID"])+'"><div class="wrap">'+
     '<div class="top"><button class="iconbtn" type="button" aria-label="Back" data-close>'+IC.back+'</button><span class="pill'+(st==="Cancelled"?" out":"")+'">'+esc(st)+'</span></div>'+
     '<div><p class="muted" style="margin:0 0 4px;font-size:13px">'+esc(o["Order ID"])+' · '+esc(o.Source||"")+' · '+esc(d(o.Submitted)?d(o.Submitted).toLocaleDateString():"")+'</p>'+
     '<h1 class="bl" style="font-size:36px;line-height:1.05">'+esc(o.Name||"(no name)")+'</h1></div>'+
@@ -336,7 +369,7 @@ function linkify(s){return esc(s).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" 
 function vAdd(){
   var a=S.add;
   var sel=function(id,list,val){return '<select id="'+id+'">'+list.map(function(x){return '<option'+(x===val?" selected":"")+' value="'+esc(x)+'">'+esc(x||"—")+'</option>'}).join("")+'</select>'};
-  return '<div class="sheet" role="dialog" aria-label="Add order"><form class="wrap" id="addForm">'+
+  return '<div class="sheet'+(S.anim?' anim':'')+'" role="dialog" aria-label="Add order"><form class="wrap" id="addForm">'+
     '<div class="top"><button class="iconbtn" type="button" aria-label="Close" data-close>'+IC.back+'</button><span></span></div>'+
     '<h1 class="bl" style="font-size:36px">Add an order</h1><p class="muted" style="margin:-8px 0 0;font-size:14px">For Etsy, Instagram DM or in-person orders. No email is sent.</p>'+
     '<div class="sec card">'+
@@ -401,7 +434,9 @@ function render(msg){
   if(!S.pw){app.innerHTML=vLogin(msg);var p=document.getElementById("pw");if(p)p.focus();return}
   var y=window.scrollY;
   var focusQ=document.activeElement&&document.activeElement.id==="q", caret=focusQ?document.activeElement.selectionStart:0;
+  var sh=document.querySelector(".sheet"), sy=sh?sh.scrollTop:0;
   app.innerHTML=(S.view==="sales"?vSales():vHome())+vNav()+(S.open?vOrder(S.open):"")+(S.add?vAdd():"");
+  var sh2=document.querySelector(".sheet");if(sh2&&!S.anim)sh2.scrollTop=sy;S.anim=false;
   document.body.style.overflow=(S.open||S.add)?"hidden":"";
   if(focusQ){var q=document.getElementById("q");q.focus();q.setSelectionRange(caret,caret)}
   if(!S.open&&!S.add)window.scrollTo(0,y);
@@ -414,9 +449,18 @@ function run(p,okMsg){S.busy=true;render();return p.then(function(j){S.busy=fals
 function act(kind){
   var o=S.open,id=o["Order ID"],first=String(o.Name||"").split(" ")[0];
   var mailed=function(j){return j.emailed?"Emailed "+first+" ♡":"Saved"};
+  if(kind==="invoice"||kind==="invoicesave"){var items=S.inv.filter(function(x){return x.d||num(x.a)}),tot=invTotal(items);
+    if(!items.length||!tot){toast("Add at least one item with a price",true);return}
+    var set={Status:"Invoiced",Quote:String(tot),"Invoice items":JSON.stringify(items.map(function(x){return {d:x.d,a:num(x.a)}})),"Due date":val("f-due")};
+    return run(kind==="invoice"?api("admin_email",{id:id,kind:"invoice",set:set}):api("admin_update",{id:id,set:set}),kind==="invoice"?mailed:"Invoice saved")}
+  if(kind==="resend")return run(api("admin_email",{id:id,kind:"invoice",set:{}}),mailed);
+  if(kind==="editinv"){var o3=S.open;S.inv=defaultItems(o3);S.open=Object.assign({},o3,{Status:"New"});S.editingInv=o3.Status;render();return}
+  if(kind==="copydm"){var its=(o.Status==="New"?S.inv:defaultItems(o)).filter(function(x){return x.d||num(x.a)});
+    var txt=dmText(o,its);(navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(function(){toast("Copied, paste it in their DMs ♡")}).catch(function(){window.prompt("Copy this message:",txt)});return}
   if(kind==="quote"){var q=val("f-quote");if(!num(q)){toast("Add the total first",true);return}
     return run(api("admin_email",{id:id,kind:"quote",set:{Status:"Quoted",Quote:q,"Invoice link":val("f-inv"),"Due date":val("f-due")}}),mailed)}
-  if(kind==="paidnow"){var q2=val("f-quote");return run(api("admin_update",{id:id,set:{Status:"Paid",Quote:q2,"Due date":val("f-due")}}),"Marked paid")}
+  if(kind==="paidnow"){var t2=S.inv?invTotal(S.inv):0;var set2={Status:"Paid","Due date":val("f-due")};if(t2){set2.Quote=String(t2);set2["Invoice items"]=JSON.stringify(S.inv.map(function(x){return {d:x.d,a:num(x.a)}}))}
+    return run(api("admin_update",{id:id,set:set2}),"Marked paid")}
   if(kind==="paid")return run(api("admin_email",{id:id,kind:"paid",set:{Status:"Paid"}}),mailed);
   if(kind==="paidquiet")return run(api("admin_update",{id:id,set:{Status:"Paid"}}),"Marked paid");
   if(kind==="making")return run(api("admin_update",{id:id,set:{Status:"In production"}}),"In production ♡");
@@ -428,12 +472,14 @@ function act(kind){
 }
 document.addEventListener("click",function(e){
   var b=e.target.closest("button,[data-open]");if(!b)return;
-  if(b.hasAttribute("data-open")){S.open=S.orders.filter(function(o){return o["Order ID"]===b.getAttribute("data-open")})[0]||null;S.confirmCancel=false;render();return}
+  if(b.hasAttribute("data-open")){S.open=S.orders.filter(function(o){return o["Order ID"]===b.getAttribute("data-open")})[0]||null;S.confirmCancel=false;S.inv=S.open?defaultItems(S.open):null;S.anim=true;render();return}
+  if(b.hasAttribute("data-invadd")){S.inv.push({d:"",a:""});render();return}
+  if(b.hasAttribute("data-invrm")){S.inv.splice(+b.getAttribute("data-invrm"),1);if(!S.inv.length)S.inv.push({d:"",a:""});render();return}
   if(b.hasAttribute("data-close")){S.open=null;S.add=null;render();return}
   if(b.hasAttribute("data-tab")){S.tab=b.getAttribute("data-tab");S.q="";render();
     if(b.classList.contains("stat")){var l=document.querySelector(".list");if(l)l.scrollIntoView({behavior:"smooth",block:"center"})}return}
   if(b.hasAttribute("data-view")){S.view=b.getAttribute("data-view");render();window.scrollTo(0,0);return}
-  if(b.hasAttribute("data-addopen")){S.add={};render();return}
+  if(b.hasAttribute("data-addopen")){S.add={};S.anim=true;render();return}
   if(b.hasAttribute("data-refresh")){load().then(function(){toast("Up to date")});return}
   if(b.hasAttribute("data-expopen")){S.expOpen=!S.expOpen;render();return}
   if(b.hasAttribute("data-askcancel")){S.confirmCancel=true;render();return}
@@ -441,7 +487,8 @@ document.addEventListener("click",function(e){
   if(b.hasAttribute("data-signout")){S.pw="";try{localStorage.removeItem("ln_admin_pw")}catch(x){}S.orders=[];render();return}
   if(b.hasAttribute("data-do")&&!S.busy){act(b.getAttribute("data-do"))}
 });
-document.addEventListener("input",function(e){if(e.target.id==="q"){S.q=e.target.value;render()}});
+document.addEventListener("input",function(e){if(e.target.id==="q"){S.q=e.target.value;render()}
+  if(e.target.hasAttribute("data-inv")){S.inv[+e.target.getAttribute("data-inv")][e.target.getAttribute("data-k")]=e.target.value;var t=document.getElementById("invTotal");if(t)t.textContent=money(invTotal(S.inv))}});
 document.addEventListener("submit",function(e){
   e.preventDefault();
   if(e.target.id==="loginForm"){
