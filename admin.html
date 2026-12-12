@@ -108,8 +108,14 @@ input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{out
 .grid3 b{display:block;font-size:20px;font-family:'UnifrakturMaguntia',serif;font-weight:400}
 .grid3 span{font-size:12px;color:var(--muted)}
 /* login */
-.login{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px}
-.login .card{width:100%;max-width:380px;padding:28px 22px;display:flex;flex-direction:column;gap:14px;align-items:stretch;text-align:center}
+.login{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--obsidian);color:var(--porcelain)}
+.login .card{width:100%;max-width:380px;padding:30px 22px;display:flex;flex-direction:column;gap:14px;align-items:stretch;text-align:center;background:#1F1A24;border-color:rgba(205,184,239,.18)}
+.login h1{color:var(--lilac)}
+.login label.f{color:var(--chrome)}
+.login input{background:#151218;border-color:rgba(205,184,239,.3);color:var(--porcelain)}
+.login .btn{background:var(--lilac);color:var(--obsidian)}
+.login .note{background:rgba(205,184,239,.15);color:var(--porcelain)}
+.login .star{width:40px;margin:0 auto -4px;filter:drop-shadow(0 0 10px rgba(205,184,239,.7))}
 .login img.lg{width:220px;margin:0 auto}
 @media (min-width:760px){.wrap{padding-top:28px}}
 </style>
@@ -211,7 +217,7 @@ function replaceOrder(o){S.editingInv=null;S.orders=S.orders.map(function(x){ret
 
 /* ---------------- Views ---------------- */
 function vLogin(msg){
-  return '<div class="login"><form class="card" id="loginForm"><img class="lg" src="'+ART.wordmark+'" alt="Lacquered Nailz, handmade press-ons">'+
+  return '<div class="login"><form class="card" id="loginForm"><img class="star" src="'+ART.sparkleDark+'" alt=""><img class="lg" src="'+ART.wordmarkLight+'" alt="Lacquered Nailz, handmade press-ons">'+
     '<h1 class="bl" style="font-size:34px">Dashboard</h1>'+
     '<label class="f" for="pw" style="text-align:left">Password<input id="pw" type="password" autocomplete="current-password" required></label>'+
     (msg?'<p class="note" role="alert">'+esc(msg)+'</p>':'')+
@@ -287,9 +293,8 @@ function defaultItems(o){
   return items;
 }
 function invTotal(items){return items.reduce(function(s,x){return s+num(x.a)},0)}
-function payLinks(total,id){var s=S.settings,out=[],amt=total.toFixed(2);
-  if(s.venmo)out.push({n:"Venmo",u:"https://venmo.com/"+encodeURIComponent(s.venmo)+"?txn=pay&amount="+amt+"&note="+encodeURIComponent("Lacquered Nailz "+id)});
-  if(s.paypal)out.push({n:"PayPal",u:"https://www.paypal.com/paypalme/"+encodeURIComponent(s.paypal)+"/"+amt+"USD"});
+function payLinks(total,id){var s=S.settings,out=[];
+  if(s.venmo)out.push({n:"Venmo",u:"@"+s.venmo});
   return out}
 function dmText(o,items){var tot=invTotal(items),first=String(o.Name||"").split(" ")[0];
   return "Hi "+first+"! Here's your Lacquered Nailz invoice for "+o["Order ID"]+" ♡\n\n"+items.map(function(x){return "• "+x.d+" — "+money(num(x.a))}).join("\n")+
@@ -305,7 +310,7 @@ function invEditor(o){
     '<button type="button" class="link" data-invadd style="align-self:flex-start">+ Add a line</button>'+
     '<div style="display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding-top:10px"><span class="cz">Total</span><b class="bl" style="font-size:30px" id="invTotal">'+money(tot)+'</b></div>'+
     '<label class="f">Due date <span class="muted" style="font-weight:400">(optional, set automatically when paid)</span><input id="f-due" type="date" value="'+esc(isoDay(o["Due date"]))+'"></label>'+
-    (ready?'':'<p class="note">Add your Venmo and PayPal names in the <b>Settings</b> tab of your Sheet so invoices include pay buttons.</p>')+
+    (ready?'':'<p class="note">Add your Venmo username in the <b>Settings</b> tab of your Sheet so invoices say how to pay.</p>')+
     (hasEmail?'<button class="btn" type="button" data-do="invoice">Email invoice to '+esc(String(o.Name||"").split(" ")[0])+'</button>':'<p class="note">No email on this order. Save it, then copy the message below into their DMs.</p><button class="btn" type="button" data-do="invoicesave">Save invoice</button>')+
     '<button class="btn alt" type="button" data-do="copydm">Copy invoice for DMs</button>'+
     '<button class="link" type="button" data-do="paidnow" style="align-self:center">They already paid</button></div>';
@@ -318,7 +323,7 @@ function vOrder(o){
   var noMail=hasEmail?'':'<p class="note">No email on this order, so nothing is sent. Message them on '+esc(o.Source||"Instagram")+' instead.</p>';
   if(st==="New")act=invEditor(o);
   else if(st==="Quoted"||st==="Invoiced")act='<div class="sec card"><h2 class="cz">Waiting on payment</h2>'+
-    '<p style="margin:0;font-size:15px">Invoiced <b>'+money(amount(o))+'</b>. Check Venmo or PayPal for a payment with <b>'+esc(o["Order ID"])+'</b> in the note.</p>'+noMail+
+    '<p style="margin:0;font-size:15px">Invoiced <b>'+money(amount(o))+'</b>. Check Venmo for a payment with <b>'+esc(o["Order ID"])+'</b> in the note.</p>'+noMail+
     '<button class="btn" type="button" data-do="paid">'+(hasEmail?"Mark paid & email them":"Mark paid")+'</button>'+
     (hasEmail?'<button class="btn alt" type="button" data-do="paidquiet">Mark paid, no email</button>':'')+
     '<div style="display:flex;gap:16px;justify-content:center">'+(hasEmail?'<button class="link" type="button" data-do="resend">Resend</button>':'')+'<button class="link" type="button" data-do="copydm">Copy for DMs</button>'+
@@ -433,6 +438,7 @@ function vNav(){
   '</div></nav>';
 }
 function render(msg){
+  document.body.style.background=S.pw?"":"#151218";
   if(!S.pw){app.innerHTML=vLogin(msg);var p=document.getElementById("pw");if(p)p.focus();return}
   var y=window.scrollY;
   var focusQ=document.activeElement&&document.activeElement.id==="q", caret=focusQ?document.activeElement.selectionStart:0;
