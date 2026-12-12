@@ -1,0 +1,33 @@
+# Lacquered Nailz order form — setup
+
+Two files:
+- `index.html` — the order form customers see (goes on GitHub Pages)
+- `apps-script/Code.gs` — the backend (goes inside your Google Sheet)
+
+## 1. Backend (Google Sheet), about 10 min
+Do all of this signed into the **business** Google account.
+
+1. Open **Lacquered Nailz Orders** → **Extensions → Apps Script**.
+2. Delete what's in `Code.gs`, paste in the whole `apps-script/Code.gs`, then save.
+3. Optional: in `SHOP` at the top, put your Instagram handle in `instagram`.
+4. In the function menu, pick **setup**, then **Run**. Approve the permissions (Advanced → Go to project).
+   This creates the tabs: Orders, Prices, Collateral, Expenses.
+5. **Deploy → New deployment →** type **Web app**
+   - Execute as: **Me**
+   - Who has access: **Anyone**
+6. Copy the Web app URL (ends in `/exec`).
+
+## 2. Connect the form
+Open `index.html` and paste the URL into `var BACKEND = "";` near the top of the script.
+Leave it empty to test without saving anything (demo mode).
+
+## 3. Put it online (GitHub Pages, free)
+1. In the new GitHub account, create a **public** repo, e.g. `lacquered-nailz`.
+2. **Add file → Upload files**: upload `index.html` (and the `apps-script` folder as a backup copy). Commit.
+3. **Settings → Pages →** Source: *Deploy from a branch*, Branch: `main`, folder `/ (root)`. Save.
+4. After a minute your link is `https://<username>.github.io/lacquered-nailz/`. Put that in your Instagram bio.
+
+## Changing things later
+- **Prices:** edit column C of the **Prices** tab. Blank means "Price TBA". No code changes.
+- **Backend code changes:** after editing Code.gs, go to **Deploy → Manage deployments → ✏️ → Version: New version → Deploy**. The URL stays the same.
+- **Form changes:** upload the new `index.html` to the repo, replacing the old one.
