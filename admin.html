@@ -360,6 +360,8 @@ function vOrder(o){
       '<label class="f">Private notes<textarea id="e-notes" placeholder="Only you see these">'+esc(o["Internal notes"]||"")+'</textarea></label>'+
       '<button class="btn alt" type="button" data-do="save">Save changes</button></div>'+
     (st!=="Cancelled"?'<p style="text-align:center;margin:0">'+(S.confirmCancel?'<button class="btn small" type="button" data-do="cancel">Yes, cancel this order</button> <button class="link" type="button" data-nocancel>Keep it</button>':'<button class="link" type="button" data-askcancel>Cancel order</button>')+'</p>':'')+
+    '<p style="text-align:center;margin:0">'+(S.confirmDelete?'<button class="btn small" type="button" data-do="delete">Yes, delete '+esc(o["Order ID"])+'</button> <button class="link" type="button" data-nodelete>Keep it</button>':'<button class="link" type="button" data-askdelete>Delete order (tests, spam)</button>')+'</p>'+
+    (S.confirmDelete?'<p class="muted" style="text-align:center;margin:0;font-size:12px">It moves to the "Deleted orders" tab in your Sheet, so you can get it back.</p>':'')+
     (S.sheetUrl?'<p style="text-align:center;margin:0"><a href="'+esc(S.sheetUrl)+'" target="_blank" rel="noopener" style="font-size:13px">Open in Google Sheet</a></p>':'')+
   '</div></div>';
 }
@@ -468,11 +470,14 @@ function act(kind){
   if(kind==="pickedup")return run(api("admin_update",{id:id,set:{Status:"Picked up"}}),"Done ♡");
   if(kind==="shipped"){var t=val("f-track");return run(api("admin_email",{id:id,kind:"shipped",set:{Status:"Shipped","Tracking #":t}}),mailed)}
   if(kind==="save")return run(api("admin_update",{id:id,set:{Status:val("e-status"),Quote:val("e-quote"),"Due date":val("e-due"),"Tracking #":val("e-track"),"Internal notes":val("e-notes")}}),"Saved");
+  if(kind==="delete"){S.confirmDelete=false;S.busy=true;render();
+    return api("admin_delete",{id:id}).then(function(){S.busy=false;S.orders=S.orders.filter(function(x){return x["Order ID"]!==id});S.open=null;render();toast("Deleted "+id)})
+      .catch(function(e){S.busy=false;render();toast(e.message,true)})}
   if(kind==="cancel"){S.confirmCancel=false;return run(api("admin_update",{id:id,set:{Status:"Cancelled"}}),"Order cancelled")}
 }
 document.addEventListener("click",function(e){
   var b=e.target.closest("button,[data-open]");if(!b)return;
-  if(b.hasAttribute("data-open")){S.open=S.orders.filter(function(o){return o["Order ID"]===b.getAttribute("data-open")})[0]||null;S.confirmCancel=false;S.inv=S.open?defaultItems(S.open):null;S.anim=true;render();return}
+  if(b.hasAttribute("data-open")){S.open=S.orders.filter(function(o){return o["Order ID"]===b.getAttribute("data-open")})[0]||null;S.confirmCancel=false;S.confirmDelete=false;S.inv=S.open?defaultItems(S.open):null;S.anim=true;render();return}
   if(b.hasAttribute("data-invadd")){S.inv.push({d:"",a:""});render();return}
   if(b.hasAttribute("data-invrm")){S.inv.splice(+b.getAttribute("data-invrm"),1);if(!S.inv.length)S.inv.push({d:"",a:""});render();return}
   if(b.hasAttribute("data-close")){S.open=null;S.add=null;render();return}
@@ -483,6 +488,8 @@ document.addEventListener("click",function(e){
   if(b.hasAttribute("data-refresh")){load().then(function(){toast("Up to date")});return}
   if(b.hasAttribute("data-expopen")){S.expOpen=!S.expOpen;render();return}
   if(b.hasAttribute("data-askcancel")){S.confirmCancel=true;render();return}
+  if(b.hasAttribute("data-askdelete")){S.confirmDelete=true;render();return}
+  if(b.hasAttribute("data-nodelete")){S.confirmDelete=false;render();return}
   if(b.hasAttribute("data-nocancel")){S.confirmCancel=false;render();return}
   if(b.hasAttribute("data-signout")){S.pw="";try{localStorage.removeItem("ln_admin_pw")}catch(x){}S.orders=[];render();return}
   if(b.hasAttribute("data-do")&&!S.busy){act(b.getAttribute("data-do"))}
