@@ -415,7 +415,7 @@ function sizeGrid(hand, arr){
     var id="sz-"+hand[0]+i;return '<label for="'+id+'">'+f+'<input id="'+id+'" data-size="'+hand[0]+'" data-i="'+i+'" type="text" inputmode="numeric" maxlength="3" value="'+esc(arr[i])+'"></label>'}).join("")+'</div></div>';
 }
 function selectOf(id,k,list,val){
-  return '<select aria-label="'+k+'" data-item="'+esc(id)+'" data-k="'+k+'"><option value="">'+(k==="shape"?"Shape":"Length")+'</option>'+
+  return '<select aria-label="'+k+'" data-item="'+esc(id)+'" data-k="'+k+'"><option value="" disabled hidden'+(val?'':' selected')+'>'+(k==="shape"?"Shape":"Length")+'</option>'+
     list.map(function(x){return '<option'+(x===val?' selected':'')+'>'+x+'</option>'}).join("")+'</select>';
 }
 V.fit = function(){
