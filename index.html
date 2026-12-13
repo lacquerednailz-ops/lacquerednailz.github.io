@@ -119,7 +119,21 @@ input:focus,textarea:focus,select:focus,.opt:focus-visible,.chip:focus-visible,.
 .colhead b{font-family:'Cinzel',serif;font-size:15px;letter-spacing:.14em}
 .colhead span{font-size:13px;color:var(--chrome)}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px}
-.prod{display:flex;flex-direction:column;gap:3px;padding:0;border:0;background:none;text-align:left;cursor:pointer}
+.prod{display:flex;flex-direction:column;gap:3px;text-align:left}
+.prod .ph{padding:0;border:0;width:100%;cursor:zoom-in}
+.prod .zoom{position:absolute;left:8px;bottom:8px;width:30px;height:30px;border-radius:15px;background:rgba(21,18,24,.55);display:grid;place-items:center;color:#fff}
+.addbtn{margin-top:8px;border:1px solid var(--obsidian);background:transparent;color:var(--obsidian);border-radius:999px;padding:9px 10px;font:600 13px 'Hanken Grotesk',sans-serif;cursor:pointer}
+.addbtn[aria-pressed="true"]{background:var(--obsidian);color:var(--porcelain)}
+#zoom{max-width:520px;margin:auto;border-radius:22px;background:var(--obsidian);color:var(--porcelain)}
+#zoom img{display:block;width:100%;max-height:68dvh;object-fit:contain;background:#000}
+#zoom .zb{padding:14px 16px 18px;display:flex;align-items:center;gap:12px}
+#zoom .zb div{flex:1}#zoom .zb small{display:block;color:var(--chrome);font-size:12px}
+#zoom .addbtn{margin:0;border-color:var(--lilac);color:var(--lilac);padding:10px 16px}#zoom .addbtn[aria-pressed="true"]{background:var(--lilac);color:var(--obsidian)}
+#zoom .x{position:absolute;top:10px;right:10px;width:34px;height:34px;border-radius:17px;border:0;background:rgba(21,18,24,.6);color:#fff;font-size:20px;cursor:pointer}
+.steps-next{list-style:none;margin:6px 0 4px;padding:0;text-align:left;display:flex;flex-direction:column;gap:10px;width:100%}
+.steps-next li{display:flex;gap:10px;font-size:14px;line-height:1.4;color:var(--chrome)}
+.steps-next b{color:var(--porcelain);font-weight:600}
+.steps-next .n{flex-shrink:0;width:24px;height:24px;border-radius:12px;border:1px solid var(--amethyst);display:grid;place-items:center;font:600 12px 'Cinzel',serif;color:var(--lilac)}
 .prod .ph{position:relative;display:block;aspect-ratio:4/5;border-radius:16px;overflow:hidden;background:var(--obsidian);box-shadow:0 0 0 1px var(--line)}
 .prod .ph img{width:100%;height:100%;object-fit:cover;display:block}
 .prod .ph .ph-art{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--lilac);font-family:'Cinzel',serif;font-size:11px;letter-spacing:.2em;text-align:center;padding:10px}
@@ -213,6 +227,7 @@ input[type=url]{width:100%;min-height:48px;padding:12px 14px;border-radius:12px;
   </div>
 </div>
 
+<dialog id="zoom" aria-label="Design photo"></dialog>
 <dialog id="policies" aria-labelledby="pol-h">
   <div class="dlg">
     <div class="dhead">
@@ -376,6 +391,14 @@ V.type = function(){
 function colOf(k){return COLLECTIONS.filter(function(c){return c.k===k})[0]}
 function designOf(id){return DESIGNS.filter(function(d){return d.id===id})[0]}
 function inBag(id){return S.bag.filter(function(x){return x.id===id})[0]}
+function openZoom(id){var d=designOf(id),z=document.getElementById("zoom");if(!d||!d.img)return;var on=!!inBag(d.id),c=colOf(d.collection)||{t:""};
+  z.innerHTML='<button type="button" class="x" data-zclose aria-label="Close">×</button><img src="'+esc(d.img)+'" alt="'+esc(d.name)+'"><div class="zb"><div><b>'+esc(d.name)+'</b><small>'+esc(c.t)+' · '+money(designPrice(d))+'</small></div><button type="button" class="addbtn" data-zadd="'+esc(d.id)+'" aria-pressed="'+on+'">'+(on?'✓ In your bag':'Add to bag')+'</button></div>';
+  if(!z.open)z.showModal();}
+document.addEventListener("click",function(e){var z=document.getElementById("zoom");if(!z||!z.open)return;
+  if(e.target===z||e.target.closest("[data-zclose]")){z.close();return}
+  var a=e.target.closest("[data-zadd]");if(a){var id=a.getAttribute("data-zadd"),d=designOf(id);
+    if(inBag(id))S.bag=S.bag.filter(function(x){return x.id!==id});else S.bag.push({id:id,shape:d.shape||"",length:d.length||""});
+    render();openZoom(id);}});
 function bagSets(){return S.bag.map(function(x){return {item:x, d:designOf(x.id)}}).filter(function(x){return x.d})}
 function fitChanged(){return bagSets().some(function(x){return (x.d.shape&&x.item.shape!==x.d.shape)||(x.d.length&&x.item.length!==x.d.length)})}
 function designPrice(d){return d&&d.price!=null&&d.price!==""?Number(d.price):priceOf("premade_"+(d?d.collection:""))}
@@ -383,15 +406,17 @@ function prodCard(d){
   var on=!!inBag(d.id), c=colOf(d.collection)||{t:""};
   var art=d.img?'<img src="'+esc(d.img)+'" alt="'+esc(d.name)+'" loading="lazy">':
     '<span class="ph-art"><img src="'+ART.sparkleDark+'" alt="">'+esc(c.t.toUpperCase())+'</span>';
-  return '<button type="button" class="prod" data-design="'+esc(d.id)+'" aria-pressed="'+on+'"><span class="ph">'+art+
-    (on?'<span class="tick">'+IC.check+'</span>':'')+'</span><span class="pn">'+esc(d.name)+'</span><span class="pc">'+esc(c.t)+
-    (d.shape?' · '+esc(d.shape)+(d.length?', '+esc(d.length):''):'')+'</span><span class="pp">'+money(designPrice(d))+'</span></button>';
+  return '<div class="prod"><button type="button" class="ph"'+(d.img?' data-zoom="'+esc(d.id)+'" aria-label="View '+esc(d.name)+' larger"':' tabindex="-1"')+'>'+art+
+    (d.img?'<span class="zoom" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M11 8.5v5M8.5 11h5"/></svg></span>':'')+
+    (on?'<span class="tick">'+IC.check+'</span>':'')+'</button><span class="pn">'+esc(d.name)+'</span><span class="pc">'+esc(c.t)+
+    (d.shape?' · '+esc(d.shape)+(d.length?', '+esc(d.length):''):'')+'</span><span class="pp">'+money(designPrice(d))+'</span>'+
+    '<button type="button" class="addbtn" data-design="'+esc(d.id)+'" aria-pressed="'+on+'">'+(on?'✓ In your bag':'Add to bag')+'</button></div>';
 }
 V.details = function(){
   if(S.type==="premade"){
     var f=S.filter, c=colOf(f), list=DESIGNS.filter(function(d){return f==="all"||d.collection===f});
     return '<div class="intro"><h1>Shop the collections</h1></div>'+
-    (DESIGNS.length?'<p class="hint">Tap to add as many sets as you like'+(S.bag.length?' · <b>'+S.bag.length+' in your bag</b>':'')+'. You can change shape and length on the next step.</p>':'')+
+    (DESIGNS.length?'<p class="hint">Tap a photo to see it up close. Add as many sets as you like'+(S.bag.length?' · <b>'+S.bag.length+' in your bag</b>':'')+'. You can change shape and length on the next step.</p>':'')+
     (DESIGNS.length?'':'<p class="lead">The shop is being stocked right now ♡ Show me the set you want below and I\'ll make it for you.</p>')+
     (DESIGNS.length?'<div class="tabs">':'<div class="tabs" hidden>')+[["all","All sets"]].concat(COLLECTIONS.map(function(x){return [x.k,x.t]})).map(function(x){
       return '<button type="button" class="chip" data-filter="'+x[0]+'" aria-pressed="'+(f===x[0])+'">'+esc(x[1])+'</button>'}).join("")+'</div>'+
@@ -431,7 +456,7 @@ V.fit = function(){
   '<div class="group"><h2>Your sizes</h2><div class="opts">'+
     opt("data-sizemethod","have",m==="have",IC.ruler,"I know my sizes","From a Lacquered Nailz sizing kit")+
     opt("data-sizemethod","photo",m==="photo",IC.camera.replace('width="20" height="20"','width="22" height="22"'),"Photo sizing","Photos of your nails next to a coin · estimate only")+
-  '</div></div>'+
+  '</div><p class="hint" style="margin-top:10px">Not sure of your sizes? <button type="button" class="linkbtn" data-tokit>Get a sizing kit first'+(priceOf("sizing_kit")!=null?' ('+money(priceOf("sizing_kit"))+')':'')+'</button></p></div>'+
   (m==="have"?sizeGrid("Left",S.sizesL)+sizeGrid("Right",S.sizesR)+'<p class="hint">Use the size numbers from your sizing kit, thumb to pinky.</p>':'')+
   (m==="photo"?'<p class="note">Lay each hand flat with a US quarter beside it, shot straight down in good light. Photo sizing is an estimate and can\'t guarantee a perfect fit. Want an exact fit? Order a sizing kit first.</p>'+uploader("sizing",S.sizePhotos,MAX_SIZING,"Add sizing photos"):'');
 };
@@ -501,7 +526,8 @@ V.done = function(){
   return '<div class="intro done"><img class="star" src="'+ART.sparkleLight+'" alt="">'+
   '<h1>Request received ♡</h1><p class="lead">Thank you! I\'ll review your order and email your invoice to <b>'+esc(S.email)+'</b>. Production starts once it\'s paid.</p>'+
   '<p class="hint">Your order number</p><p class="oid">'+esc(S.orderId)+'</p>'+
-  '<p class="hint">Questions? DM me on Instagram <a href="https://www.instagram.com/lacquered.nailz/" target="_blank" rel="noopener" style="color:var(--lilac)">@lacquered.nailz</a> with your order number.</p></div>';
+  '<ol class="steps-next">'+[["I review your request","within 1–2 days"],["You get an invoice by email","with the total and how to pay"],["Pay on Venmo","put "+esc(S.orderId)+" in the note"],[S.type==="kit"?"Your sizing kit ships":"I make your set",S.type==="kit"?"in about 3 business days":"in about 2 weeks, then ship or pickup"]].map(function(x,i){return '<li><span class="n">'+(i+1)+'</span><span><b>'+x[0]+'</b> · '+x[1]+'</span></li>'}).join("")+'</ol>'+
+  '<p class="hint">Questions? DM me on Instagram <a href="https://www.instagram.com/lacquered.nailz/" target="_blank" rel="noopener" style="color:var(--lilac)">@lacquered.nailz</a> or email <a href="mailto:shoplacquerednailz@gmail.com?subject='+encodeURIComponent('Order '+S.orderId)+'" style="color:var(--lilac)">shoplacquerednailz@gmail.com</a> with your order number.</p></div>';
 };
 
 /* =====================================================================
@@ -526,7 +552,8 @@ function render(focusTop){
   app.innerHTML = top + V[c]();
   document.getElementById("foot").style.display = c==="done"?"none":"";
   var n2 = c==="details"&&S.type==="premade"?S.bag.length:0;
-  nextBtn.textContent = c==="review" ? (S.sending?"Sending…":"Send order request") : n2 ? "Continue with "+n2+(n2===1?" set":" sets") : "Continue";
+  var bt=null;if(n2){var ps=bagSets().map(function(x){return designPrice(x.d)});if(ps.every(function(v){return v!=null}))bt=ps.reduce(function(a,v){return a+v},0)}
+  nextBtn.textContent = c==="review" ? (S.sending?"Sending…":"Send order request") : n2 ? "Continue · "+n2+(n2===1?" set":" sets")+(bt!=null?" · "+money(bt):"") : "Continue";
   nextBtn.disabled = S.sending;
   errEl.textContent = "";
   if(focusTop) window.scrollTo({top:0,behavior:"instant"});
@@ -570,6 +597,8 @@ app.addEventListener("click",function(e){
     if(k==="type"&&S.type!==v){S.shape="";S.length=""}
     S[k]=v;render();return}}
   if(b.hasAttribute("data-filter")){S.filter=b.getAttribute("data-filter");render();return}
+  if(b.hasAttribute("data-zoom")){openZoom(b.getAttribute("data-zoom"));return}
+  if(b.hasAttribute("data-tokit")){S.type="kit";S.step=1;render();window.scrollTo(0,0);return}
   if(b.hasAttribute("data-design")){var d=designOf(b.getAttribute("data-design"));
     if(inBag(d.id))S.bag=S.bag.filter(function(x){return x.id!==d.id});else S.bag.push({id:d.id,shape:d.shape||"",length:d.length||""});
     render();return}
@@ -662,7 +691,7 @@ function submit(){
       if(!j.ok)throw new Error(j.error||"Something went wrong.");
       S.orderId=j.orderId;S.step=steps().length;render(true);
     })
-    .catch(function(err){S.sending=false;render();errEl.textContent="Couldn't send your request ("+err.message+"). Please try again, or DM me on Instagram.";});
+    .catch(function(err){S.sending=false;render();errEl.textContent="Couldn't send your request ("+err.message+"). Please try again, or DM me on Instagram (@lacquered.nailz) or email shoplacquerednailz@gmail.com.";});
 }
 
 /* Load live prices from the Sheet's Prices tab */
