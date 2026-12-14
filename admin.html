@@ -127,6 +127,12 @@ input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{out
 .brandbar{display:flex;justify-content:center;padding:4px 0 0}
 .brandbar img{width:190px;height:auto}
 /* shop */
+.cropper{display:flex;flex-direction:column;gap:10px}
+.cbox{width:min(100%,320px);aspect-ratio:1/1;align-self:center;border-radius:18px;overflow:hidden;background:var(--obsidian);touch-action:none;cursor:grab;box-shadow:0 0 0 1px var(--line)}
+.cbox:active{cursor:grabbing}.cbox img{width:100%;height:100%;object-fit:cover;display:block;user-select:none;-webkit-user-drag:none}
+.ctl{display:flex;flex-direction:column;gap:8px}
+.drow .tx.edit{background:none;border:0;padding:0;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.drow .tx .ed{font-size:12px;font-weight:600;color:var(--amethyst);margin-top:1px}
 .drow{display:flex;align-items:center;gap:12px;padding:10px 12px;border-bottom:1px solid var(--line)}
 .drow:last-child{border-bottom:0}
 .drow .th{width:52px;height:52px;border-radius:12px;overflow:hidden;flex-shrink:0;background:var(--obsidian);display:grid;place-items:center}
@@ -281,7 +287,7 @@ function vHome(){
   var now=new Date();
   return '<div class="wrap">'+
   '<div class="brandbar"><img src="'+ART.wordmark+'" alt="Lacquered Nailz, handmade press-ons"></div>'+
-  '<div class="hero"><img class="star" src="'+ART.sparkleDark+'" alt="">'+
+  '<div class="hero">'+
     '<div><h1 class="bl">Today</h1><p class="sub" style="margin:4px 0 0">'+now.toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"})+' · '+(total?total+(total===1?" thing needs":" things need")+" you":"all caught up ♡")+'</p></div>'+
     '<div class="stats">'+
       '<button type="button" class="stat'+(c.quote?" hot":"")+'" data-tab="todo"><b>'+c.quote+'</b><span>to quote</span></button>'+
@@ -428,22 +434,57 @@ function vAdd(){
   '</form></div>';
 }
 
+function cropStyle(c,noZoom){if(!c)return "";var p=c.x+"% "+c.y+"%";return ' style="object-position:'+p+(noZoom||!(c.z>1)?"":";transform:scale("+c.z+");transform-origin:"+p)+'"'}
+function cropSet(c){var im=document.getElementById("cimg");if(!im)return;S.dedit.crop=c;S.dedit.cropTouched=true;var p=c.x+"% "+c.y+"%";
+  im.style.objectPosition=p;im.style.transformOrigin=p;im.style.transform=c.z>1?"scale("+c.z+")":"";}
+(function(){var drag=null;
+  document.addEventListener("pointerdown",function(e){var bx=e.target.closest&&e.target.closest("#cbox");if(!bx)return;var c=S.dedit.crop||{x:50,y:50,z:1};
+    drag={sx:e.clientX,sy:e.clientY,x:c.x,y:c.y,w:bx.clientWidth,h:bx.clientHeight};bx.setPointerCapture&&bx.setPointerCapture(e.pointerId);e.preventDefault()});
+  document.addEventListener("pointermove",function(e){if(!drag)return;var c=S.dedit.crop||{x:50,y:50,z:1},k=100/(c.z||1);
+    cropSet({x:Math.max(0,Math.min(100,drag.x-(e.clientX-drag.sx)/drag.w*k)),y:Math.max(0,Math.min(100,drag.y-(e.clientY-drag.sy)/drag.h*k)),z:c.z||1})});
+  document.addEventListener("pointerup",function(){drag=null});
+  document.addEventListener("input",function(e){if(e.target.id==="czoom"){var c=S.dedit.crop||{x:50,y:50,z:1};cropSet({x:c.x,y:c.y,z:+e.target.value})}});
+})();
+function vDesign(){
+  var d=S.dedit, isNew=!d.row;
+  var sel=function(id,list,val){return '<select id="'+id+'">'+list.map(function(x){return '<option'+(x===val?" selected":"")+' value="'+esc(x)+'">'+esc(x||"—")+'</option>'}).join("")+'</select>'};
+  return '<div class="sheet'+(S.anim?' anim':'')+'" role="dialog" aria-label="'+(isNew?'Add a set':'Edit '+esc(d.name))+'"><form class="wrap" id="designForm">'+
+    '<div class="top"><button class="iconbtn" type="button" aria-label="Close" data-close>'+IC.back+'</button><span></span></div>'+
+    '<h1 class="bl" style="font-size:36px">'+(isNew?'Add a set':'Edit set')+'</h1>'+
+    (d.img?'<div class="cropper"><div class="cbox" id="cbox"><img id="cimg" src="'+esc(d.img)+'" alt="" draggable="false"'+cropStyle(d.crop||{x:50,y:50,z:1})+'></div>'+
+      '<div class="ctl"><p class="muted" style="margin:0;font-size:13px">This is how it shows in the shop. Drag the photo to move it, and zoom with the slider.</p>'+
+      '<label class="f" style="flex-direction:row;align-items:center;gap:10px">Zoom<input id="czoom" type="range" min="1" max="3" step="0.05" value="'+((d.crop&&d.crop.z)||1)+'" style="flex:1;min-height:0;padding:0;accent-color:var(--obsidian)"></label>'+
+      '<button type="button" class="link" data-creset style="background:none;border:0;padding:0;font:inherit;font-size:14px;cursor:pointer;align-self:flex-start">Reset to center</button></div></div>':'')+
+    '<div class="sec card">'+
+      '<label class="f">Set name<input id="d-name" required value="'+esc(d.name||"")+'"></label>'+
+      '<div class="row2"><label class="f">Collection'+sel("d-col",COLS,d.collection||COLS[0])+'</label><label class="f">Price ($)<input id="d-price" inputmode="decimal" placeholder="Collection price" value="'+(d.price==null?"":d.price)+'"></label></div>'+
+      '<div class="row2"><label class="f">Shape shown'+sel("d-shape",SHAPES,d.shape||"")+'</label><label class="f">Length shown'+sel("d-length",LENGTHS,d.length||"")+'</label></div>'+
+      '<label class="f">Tag on the photo <span class="muted" style="font-weight:400">(optional)</span><input id="d-tag" list="tags" maxlength="16" placeholder="New, Last one, Bestseller…" value="'+esc(d.tag||"")+'"><datalist id="tags"><option value="New"><option value="Last one"><option value="Bestseller"><option value="Restocked"><option value="Limited"></datalist></label>'+
+    '</div><div class="sec card">'+
+      '<label class="f">Photo links<textarea id="d-photos" style="min-height:90px" placeholder="Paste a Google Drive share link. More photos? One link per line." autocapitalize="off" autocomplete="off">'+esc(d.photos||"")+'</textarea></label>'+
+      '<p class="muted" style="margin:0;font-size:13px">In Drive: Share → Anyone with the link → Copy link. The first photo is the one shown in the shop.</p>'+
+      '<label class="toggle" style="display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:15px"><span>Show on the order form</span><input id="d-show" type="checkbox" style="width:22px;min-height:22px;accent-color:var(--obsidian)"'+(d.show!==false?' checked':'')+'></label>'+
+    '</div>'+
+    '<button class="btn" type="submit"'+(S.busy?" disabled":"")+'>'+(S.busy?"Saving…":isNew?"Add set":"Save changes")+'</button>'+
+  '</form></div>';
+}
+
 /* Sales */
 var COLS=["After Dark","Bare Bones","Sweet Venom","Beautiful Chaos"];
 function vShop(){
   var ds=S.designs||[], live=ds.filter(function(x){return x.show}).length;
   var group=function(c){var l=ds.filter(function(x){return (x.collection||"Other")===c});if(!l.length)return "";
     return '<h3 class="cz" style="margin:6px 0 -2px;color:var(--muted)">'+esc(c)+'</h3><div class="card list">'+l.map(function(x){
-      return '<div class="drow'+(x.show?'':' off')+'"><span class="th">'+(x.img?'<img src="'+esc(x.img)+'" alt="" loading="lazy">':'<img src="'+ART.sparkleDark+'" alt="" class="sp">')+'</span>'+
-        '<span class="tx"><b>'+esc(x.name)+'</b><small>'+(x.shape?esc(x.shape)+(x.length?', '+esc(x.length):''):'')+(x.show?'':' · hidden')+'</small></span>'+
+      return '<div class="drow'+(x.show?'':' off')+'"><span class="th">'+(x.img?'<img src="'+esc(x.img)+'" alt="" loading="lazy"'+cropStyle(x.crop)+'>':'<img src="'+ART.sparkleDark+'" alt="" class="sp">')+'</span>'+
+        '<button type="button" class="tx edit" data-dedit="'+x.row+'" aria-label="Edit '+esc(x.name)+'"><b>'+esc(x.name)+'</b><small>'+(x.shape?esc(x.shape)+(x.length?', '+esc(x.length):''):'')+(x.tag?' · '+esc(x.tag):'')+(x.show?'':' · hidden')+'</small><span class="ed">Edit ›</span></button>'+
         '<label class="pr">$<input type="text" inputmode="decimal" data-dprice="'+x.row+'" value="'+(x.price==null?"":x.price)+'" placeholder="'+(S.prices["premade_"+(x.collection||"").toLowerCase().replace(/ /g,"_")]!=null?S.prices["premade_"+x.collection.toLowerCase().replace(/ /g,"_")]:"—")+'" aria-label="Price for '+esc(x.name)+'"></label>'+
         '<label class="sw" title="Show on the order form"><input type="checkbox" data-dshow="'+x.row+'"'+(x.show?' checked':'')+' aria-label="Show '+esc(x.name)+' on the order form"><span></span></label></div>'}).join("")+'</div>'};
   var others=ds.filter(function(x){return COLS.indexOf(x.collection)<0}).length?group("Other"):"";
   return '<div class="wrap">'+
   '<div><h1 class="bl" style="font-size:40px">Shop</h1><p class="muted" style="margin:4px 0 0;font-size:14px">'+(ds.length?live+' of '+ds.length+' sets showing on your order form':'No sets yet')+'</p></div>'+
-  '<section style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;justify-content:space-between;align-items:baseline"><h2 class="bl" style="font-size:30px">Your sets</h2>'+(S.sheetUrl?'<a class="link" href="'+esc(S.sheetUrl)+'" target="_blank" rel="noopener">Add a set</a>':'')+'</div>'+
+  '<section style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;justify-content:space-between;align-items:baseline"><h2 class="bl" style="font-size:30px">Your sets</h2><button type="button" class="link" data-dnew style="background:none;border:0;cursor:pointer;font:inherit;font-size:14px">+ Add a set</button></div>'+
     (ds.length?COLS.map(group).join("")+others:'<div class="card empty">Add your first set in the Designs tab of your Sheet, then tap Refresh on Home.</div>')+
-    '<p class="muted" style="margin:0;font-size:13px">Switch a set off to hide it (sold out, retired). A blank price uses the collection price below. New sets and photos are added in the Designs tab of your Sheet.</p></section>'+
+    '<p class="muted" style="margin:0;font-size:13px">Tap a set to edit it. Switch a set off to hide it (sold out, retired). A blank price uses the collection price below.</p></section>'+
   '<section style="display:flex;flex-direction:column;gap:10px"><h2 class="bl" style="font-size:30px">Prices</h2><div class="card list">'+
     (S.priceRows||[]).map(function(r){return '<div class="drow"><span class="tx"><b>'+esc(r.label)+'</b></span><label class="pr">$<input type="text" inputmode="decimal" data-pkey="'+esc(r.key)+'" value="'+(r.price==null?"":r.price)+'" placeholder="TBA" aria-label="'+esc(r.label)+' price"></label></div>'}).join("")+
   '</div><p class="muted" style="margin:0;font-size:13px">These show on your order form and fill in your invoices. Blank shows "Price TBA".</p></section>'+
@@ -495,7 +536,7 @@ function render(msg){
   var y=window.scrollY;
   var focusQ=document.activeElement&&document.activeElement.id==="q", caret=focusQ?document.activeElement.selectionStart:0;
   var sh=document.querySelector(".sheet"), sy=sh?sh.scrollTop:0;
-  app.innerHTML=(S.view==="sales"?vSales():S.view==="shop"?vShop():vHome())+vNav()+(S.open?vOrder(S.open):"")+(S.add?vAdd():"");
+  app.innerHTML=(S.view==="sales"?vSales():S.view==="shop"?vShop():vHome())+vNav()+(S.open?vOrder(S.open):"")+(S.add?vAdd():"")+(S.dedit?vDesign():"");
   var sh2=document.querySelector(".sheet");if(sh2&&!S.anim)sh2.scrollTop=sy;S.anim=false;
   document.body.style.overflow=(S.open||S.add)?"hidden":"";
   if(focusQ){var q=document.getElementById("q");q.focus();q.setSelectionRange(caret,caret)}
@@ -545,7 +586,10 @@ document.addEventListener("click",function(e){
   if(b.hasAttribute("data-open")){S.open=S.orders.filter(function(o){return o["Order ID"]===b.getAttribute("data-open")})[0]||null;S.confirmCancel=false;S.confirmDelete=false;S.inv=S.open?defaultItems(S.open):null;S.anim=true;render();return}
   if(b.hasAttribute("data-invadd")){S.inv.push({d:"",a:""});render();return}
   if(b.hasAttribute("data-invrm")){S.inv.splice(+b.getAttribute("data-invrm"),1);if(!S.inv.length)S.inv.push({d:"",a:""});render();return}
-  if(b.hasAttribute("data-close")){S.open=null;S.add=null;render();return}
+  if(b.hasAttribute("data-close")){S.open=null;S.add=null;S.dedit=null;render();return}
+  if(b.hasAttribute("data-dedit")){var dr=+b.getAttribute("data-dedit");S.dedit=Object.assign({},(S.designs||[]).filter(function(x){return x.row===dr})[0]);S.anim=true;render();return}
+  if(b.hasAttribute("data-creset")){cropSet({x:50,y:50,z:1});var zz=document.getElementById("czoom");if(zz)zz.value=1;return}
+  if(b.hasAttribute("data-dnew")){S.dedit={show:true};S.anim=true;render();return}
   if(b.hasAttribute("data-tab")){S.tab=b.getAttribute("data-tab");S.q="";render();
     if(b.classList.contains("stat")){var l=document.querySelector(".list");if(l)l.scrollIntoView({behavior:"smooth",block:"center"})}return}
   if(b.hasAttribute("data-view")){S.view=b.getAttribute("data-view");render();window.scrollTo(0,0);return}
@@ -575,6 +619,17 @@ document.addEventListener("submit",function(e){
     S.add=o;
     S.busy=true;render();
     api("admin_add",{order:o}).then(function(j){S.busy=false;S.add=null;S.orders.push(j.order);S.tab=groupOf(j.order);render();toast("Added "+j.order["Order ID"]+" ♡")})
+      .catch(function(err){S.busy=false;render();toast(err.message,true)});
+  }
+  if(e.target.id==="designForm"){
+    var dd=S.dedit,pr=val("d-price").replace(/[$,]/g,"");
+    if(pr!==""&&!isFinite(Number(pr))){toast("Prices are numbers only",true);return}
+    var body={row:dd.row,isNew:!dd.row,name:val("d-name"),collection:val("d-col"),price:pr===""?"":Number(pr),shape:val("d-shape"),length:val("d-length"),
+      tag:val("d-tag"),photos:val("d-photos"),show:document.getElementById("d-show").checked};
+    if(dd.cropTouched){var cc=dd.crop;body.crop=(cc&&(Math.round(cc.x)!==50||Math.round(cc.y)!==50||cc.z>1.001))?cc:""}
+    if(!body.name){toast("Add a set name",true);return}
+    Object.assign(dd,body);S.busy=true;render();
+    api("admin_design",body).then(function(j){S.busy=false;S.designs=j.designs;S.dedit=null;render();toast(body.isNew?"Set added ♡":"Set saved")})
       .catch(function(err){S.busy=false;render();toast(err.message,true)});
   }
   if(e.target.id==="expForm"){

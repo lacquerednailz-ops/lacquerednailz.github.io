@@ -430,9 +430,10 @@ document.addEventListener("click",function(e){var z=document.getElementById("zoo
 function bagSets(){return S.bag.map(function(x){return {item:x, d:designOf(x.id)}}).filter(function(x){return x.d})}
 function fitChanged(){return bagSets().some(function(x){return (x.d.shape&&x.item.shape!==x.d.shape)||(x.d.length&&x.item.length!==x.d.length)})}
 function designPrice(d){return d&&d.price!=null&&d.price!==""?Number(d.price):priceOf("premade_"+(d?d.collection:""))}
+function cropStyle(c,noZoom){if(!c)return "";var p=c.x+"% "+c.y+"%";return ' style="object-position:'+p+(noZoom||!(c.z>1)?"":";transform:scale("+c.z+");transform-origin:"+p)+'"'}
 function prodCard(d){
   var on=!!inBag(d.id), c=colOf(d.collection)||{t:""}, n=(d.imgs&&d.imgs.length)||0;
-  var art=d.img?'<img src="'+esc(d.img)+'" alt="'+esc(d.name)+'" loading="lazy">':
+  var art=d.img?'<img src="'+esc(d.img)+'" alt="'+esc(d.name)+'" loading="lazy"'+cropStyle(d.crop)+'>':
     '<span class="ph-art"><img src="'+ART.sparkleDark+'" alt="">'+esc(c.t.toUpperCase())+'</span>';
   return '<div class="prod"><div class="im"><button type="button" class="ph"'+(d.img?' data-zoom="'+esc(d.id)+'" aria-label="View '+esc(d.name)+' larger"':' tabindex="-1"')+'>'+art+
     (d.tag?'<span class="ptag">'+esc(d.tag)+'</span>':'')+(n>1?'<span class="pcount">1/'+n+'</span>':'')+'</button>'+
@@ -442,13 +443,13 @@ function prodCard(d){
 V.details = function(){
   if(S.type==="premade"){
     var f=S.filter, c=colOf(f), list=DESIGNS.filter(function(d){return f==="all"||d.collection===f});
-    var bimg=c?(DESIGNS.filter(function(d){return d.collection===f&&d.img})[0]||{}).img:"";
+    var bd=c?(DESIGNS.filter(function(d){return d.collection===f&&d.img})[0]||{}):{},bimg=bd.img||"";
     return (c?'':'<div class="intro"><h1>Shop the collections</h1></div>')+
     (DESIGNS.length&&!c?'<p class="hint">Tap a photo to see it up close, tap <b>+</b> to add it to your bag. You can change shape and length on the next step.</p>':'')+
     (DESIGNS.length?'':'<p class="lead">The shop is being stocked right now ♡ Show me the set you want below and I\'ll make it for you.</p>')+
     (DESIGNS.length?'<div class="tabs">':'<div class="tabs" hidden>')+[["all","All sets"]].concat(COLLECTIONS.map(function(x){return [x.k,x.t]})).map(function(x){
       return '<button type="button" class="chip" data-filter="'+x[0]+'" aria-pressed="'+(f===x[0])+'">'+esc(x[1])+'</button>'}).join("")+'</div>'+
-    (c?'<div class="colbanner'+(bimg?' hasimg':'')+'">'+(bimg?'<img src="'+esc(bimg)+'" alt="">':'')+'<div><span class="eb">Collection</span><h1>'+esc(c.t)+'</h1><p>'+esc(c.d)+'</p></div></div>':'')+
+    (c?'<div class="colbanner'+(bimg?' hasimg':'')+'">'+(bimg?'<img src="'+esc(bimg)+'" alt=""'+cropStyle(bd.crop,true)+'>':'')+'<div><span class="eb">Collection</span><h1>'+esc(c.t)+'</h1><p>'+esc(c.d)+'</p></div></div>':'')+
     (list.length?'<div class="grid">'+list.map(prodCard).join("")+'</div>':
       (DESIGNS.length?'<div class="empty">New '+(c?esc(c.t)+' ':'')+'sets are dropping soon ♡</div>':''))+
     '<div class="reqbox"><h2>'+(DESIGNS.length?'Saw a set somewhere else?':'Which set would you like?')+'</h2>'+
@@ -583,7 +584,7 @@ function render(focusTop){
   var n2 = c==="details"&&S.type==="premade"?S.bag.length:0;
   var bt=null;if(n2){var ps=bagSets().map(function(x){return designPrice(x.d)});if(ps.every(function(v){return v!=null}))bt=ps.reduce(function(a,v){return a+v},0)}
   nextBtn.className = n2 ? "btn minibag" : "btn";
-  if(n2){var th=bagSets().slice(0,3).map(function(x){return x.d.img?'<img src="'+esc(x.d.img)+'" alt="">':'<span class="sp"></span>'}).join("");
+  if(n2){var th=bagSets().slice(0,3).map(function(x){return x.d.img?'<img src="'+esc(x.d.img)+'" alt=""'+cropStyle(x.d.crop)+'>':'<span class="sp"></span>'}).join("");
     nextBtn.innerHTML='<span class="th">'+th+'</span><span class="t"><b>'+(bt!=null?money(bt):n2+(n2===1?" set":" sets"))+'</b>'+n2+(n2===1?" set":" sets")+' in your bag</span><span class="go">Place order →</span>';}
   else nextBtn.textContent = c==="review" ? (S.sending?"Sending…":"Send order request") : "Continue";
   nextBtn.disabled = S.sending;
