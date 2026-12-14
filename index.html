@@ -146,7 +146,8 @@ input:focus,textarea:focus,select:focus,.opt:focus-visible,.chip:focus-visible,.
 .minibag .t{flex:1;font-size:12.5px;font-weight:500;color:var(--chrome);line-height:1.25}.minibag .t b{display:block;font-family:'Cinzel',serif;font-size:17px;color:var(--porcelain)}
 .minibag .go{background:var(--lilac);color:var(--obsidian);border-radius:999px;padding:12px 16px;font-weight:700;font-size:14px;white-space:nowrap}
 #zoom .gal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;background:#000}#zoom .gal::-webkit-scrollbar{display:none}
-#zoom .gal img{flex:0 0 100%;scroll-snap-align:center;max-height:66dvh}
+#zoom .gal .gf{flex:0 0 100%;scroll-snap-align:center;aspect-ratio:1/1;max-height:66dvh;overflow:hidden}
+#zoom .gal .gf img{width:100%;height:100%;max-height:none;object-fit:cover}
 .gdots{display:flex;justify-content:center;gap:6px;padding:10px 0 0}.gdots i{width:6px;height:6px;border-radius:3px;background:rgba(205,184,239,.35)}.gdots i.on{width:16px;background:var(--lilac)}
 #zoom .zp{font-family:'Cinzel',serif;font-weight:600;font-size:18px;color:var(--porcelain)}
 .addbtn{margin-top:8px;border:1px solid var(--obsidian);background:transparent;color:var(--obsidian);border-radius:999px;padding:9px 10px;font:600 13px 'Hanken Grotesk',sans-serif;cursor:pointer}
@@ -416,7 +417,7 @@ function designOf(id){return DESIGNS.filter(function(d){return d.id===id})[0]}
 function inBag(id){return S.bag.filter(function(x){return x.id===id})[0]}
 function openZoom(id){var d=designOf(id),z=document.getElementById("zoom");if(!d||!d.img)return;var on=!!inBag(d.id),c=colOf(d.collection)||{t:""};
   var imgs=(d.imgs&&d.imgs.length)?d.imgs:[d.img];
-  z.innerHTML='<button type="button" class="x" data-zclose aria-label="Close">×</button><div class="gal">'+imgs.map(function(u,i){return '<img src="'+esc(u)+'" alt="'+esc(d.name)+' photo '+(i+1)+'">'}).join("")+'</div>'+
+  z.innerHTML='<button type="button" class="x" data-zclose aria-label="Close">×</button><div class="gal">'+imgs.map(function(u,i){return '<div class="gf"><img src="'+esc(u)+'" alt="'+esc(d.name)+' photo '+(i+1)+'"'+cropStyle((d.crops||[])[i])+'></div>'}).join("")+'</div>'+
     (imgs.length>1?'<div class="gdots">'+imgs.map(function(u,i){return '<i'+(i?'':' class="on"')+'></i>'}).join("")+'</div>':'')+
     '<div class="zb"><div><b>'+esc(d.name)+'</b><small>'+esc(c.t)+(d.shape?' · '+esc(d.shape)+(d.length?', '+esc(d.length):''):'')+'</small></div><span class="zp">'+money(designPrice(d))+'</span><button type="button" class="addbtn" data-zadd="'+esc(d.id)+'" aria-pressed="'+on+'">'+(on?'✓ In your bag':'Add to bag')+'</button></div>';
   var g=z.querySelector(".gal"),dots=z.querySelectorAll(".gdots i");
@@ -433,7 +434,7 @@ function designPrice(d){return d&&d.price!=null&&d.price!==""?Number(d.price):pr
 function cropStyle(c,noZoom){if(!c)return "";var p=c.x+"% "+c.y+"%";return ' style="object-position:'+p+(noZoom||!(c.z>1)?"":";transform:scale("+c.z+");transform-origin:"+p)+'"'}
 function prodCard(d){
   var on=!!inBag(d.id), c=colOf(d.collection)||{t:""}, n=(d.imgs&&d.imgs.length)||0;
-  var art=d.img?'<img src="'+esc(d.img)+'" alt="'+esc(d.name)+'" loading="lazy"'+cropStyle(d.crop)+'>':
+  var art=d.img?'<img src="'+esc(d.img)+'" alt="'+esc(d.name)+'" loading="lazy"'+cropStyle((d.crops||[])[0]||d.crop)+'>':
     '<span class="ph-art"><img src="'+ART.sparkleDark+'" alt="">'+esc(c.t.toUpperCase())+'</span>';
   return '<div class="prod"><div class="im"><button type="button" class="ph"'+(d.img?' data-zoom="'+esc(d.id)+'" aria-label="View '+esc(d.name)+' larger"':' tabindex="-1"')+'>'+art+
     (d.tag?'<span class="ptag">'+esc(d.tag)+'</span>':'')+(n>1?'<span class="pcount">1/'+n+'</span>':'')+'</button>'+
@@ -584,7 +585,7 @@ function render(focusTop){
   var n2 = c==="details"&&S.type==="premade"?S.bag.length:0;
   var bt=null;if(n2){var ps=bagSets().map(function(x){return designPrice(x.d)});if(ps.every(function(v){return v!=null}))bt=ps.reduce(function(a,v){return a+v},0)}
   nextBtn.className = n2 ? "btn minibag" : "btn";
-  if(n2){var th=bagSets().slice(0,3).map(function(x){return x.d.img?'<img src="'+esc(x.d.img)+'" alt=""'+cropStyle(x.d.crop)+'>':'<span class="sp"></span>'}).join("");
+  if(n2){var th=bagSets().slice(0,3).map(function(x){return x.d.img?'<img src="'+esc(x.d.img)+'" alt=""'+cropStyle((x.d.crops||[])[0]||x.d.crop)+'>':'<span class="sp"></span>'}).join("");
     nextBtn.innerHTML='<span class="th">'+th+'</span><span class="t"><b>'+(bt!=null?money(bt):n2+(n2===1?" set":" sets"))+'</b>'+n2+(n2===1?" set":" sets")+' in your bag</span><span class="go">Place order →</span>';}
   else nextBtn.textContent = c==="review" ? (S.sending?"Sending…":"Send order request") : "Continue";
   nextBtn.disabled = S.sending;

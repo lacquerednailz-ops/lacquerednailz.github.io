@@ -131,6 +131,10 @@ input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{out
 .cbox{width:min(100%,320px);aspect-ratio:1/1;align-self:center;border-radius:18px;overflow:hidden;background:var(--obsidian);touch-action:none;cursor:grab;box-shadow:0 0 0 1px var(--line)}
 .cbox:active{cursor:grabbing}.cbox img{width:100%;height:100%;object-fit:cover;display:block;user-select:none;-webkit-user-drag:none}
 .ctl{display:flex;flex-direction:column;gap:8px}
+.cstrip{display:flex;gap:8px;overflow-x:auto;padding:2px}
+.cth{position:relative;flex:0 0 64px;height:64px;border-radius:12px;overflow:hidden;border:0;padding:0;background:var(--obsidian);cursor:pointer;box-shadow:0 0 0 1px var(--line)}
+.cth img{width:100%;height:100%;object-fit:cover;display:block}.cth.on{box-shadow:0 0 0 2px var(--porcelain),0 0 0 4px var(--obsidian)}
+.cth span{position:absolute;left:0;right:0;bottom:0;background:rgba(21,18,24,.7);color:var(--lilac);font-size:10px;font-weight:700;text-align:center;padding:2px 0}
 .drow .tx.edit{background:none;border:0;padding:0;text-align:left;font:inherit;color:inherit;cursor:pointer}
 .drow .tx .ed{font-size:12px;font-weight:600;color:var(--amethyst);margin-top:1px}
 .drow{display:flex;align-items:center;gap:12px;padding:10px 12px;border-bottom:1px solid var(--line)}
@@ -435,15 +439,21 @@ function vAdd(){
 }
 
 function cropStyle(c,noZoom){if(!c)return "";var p=c.x+"% "+c.y+"%";return ' style="object-position:'+p+(noZoom||!(c.z>1)?"":";transform:scale("+c.z+");transform-origin:"+p)+'"'}
-function cropSet(c){var im=document.getElementById("cimg");if(!im)return;S.dedit.crop=c;S.dedit.cropTouched=true;var p=c.x+"% "+c.y+"%";
+function links(t){return String(t||"").split(/[\s,]+/).filter(function(x){return /^https?:/i.test(x)}).slice(0,6)}
+function driveImg(l){var m=/\/d\/([\w-]{20,})/.exec(l)||/[?&]id=([\w-]{20,})/.exec(l);return m?"https://lh3.googleusercontent.com/d/"+m[1]+"=w800":l}
+function dsync(){var d=S.dedit;if(!d)return;[["name","d-name"],["collection","d-col"],["shape","d-shape"],["length","d-length"],["tag","d-tag"],["photos","d-photos"]].forEach(function(k){var el=document.getElementById(k[1]);if(el)d[k[0]]=el.value});
+  var pr=document.getElementById("d-price");if(pr)d.price=pr.value===""?null:pr.value;var sh=document.getElementById("d-show");if(sh)d.show=sh.checked;}
+function cropSet(c){var im=document.getElementById("cimg");if(!im)return;var d=S.dedit;d.crops=(d.crops||[]).slice();d.crops[d.ci||0]=c;d.cropTouched=true;var p=c.x+"% "+c.y+"%";
   im.style.objectPosition=p;im.style.transformOrigin=p;im.style.transform=c.z>1?"scale("+c.z+")":"";}
 (function(){var drag=null;
-  document.addEventListener("pointerdown",function(e){var bx=e.target.closest&&e.target.closest("#cbox");if(!bx)return;var c=S.dedit.crop||{x:50,y:50,z:1};
+  var cur=function(){var d=S.dedit;return (d.crops||[])[d.ci||0]||{x:50,y:50,z:1}};
+  document.addEventListener("pointerdown",function(e){var bx=e.target.closest&&e.target.closest("#cbox");if(!bx)return;var c=cur();
     drag={sx:e.clientX,sy:e.clientY,x:c.x,y:c.y,w:bx.clientWidth,h:bx.clientHeight};bx.setPointerCapture&&bx.setPointerCapture(e.pointerId);e.preventDefault()});
-  document.addEventListener("pointermove",function(e){if(!drag)return;var c=S.dedit.crop||{x:50,y:50,z:1},k=100/(c.z||1);
+  document.addEventListener("pointermove",function(e){if(!drag)return;var c=cur(),k=100/(c.z||1);
     cropSet({x:Math.max(0,Math.min(100,drag.x-(e.clientX-drag.sx)/drag.w*k)),y:Math.max(0,Math.min(100,drag.y-(e.clientY-drag.sy)/drag.h*k)),z:c.z||1})});
   document.addEventListener("pointerup",function(){drag=null});
-  document.addEventListener("input",function(e){if(e.target.id==="czoom"){var c=S.dedit.crop||{x:50,y:50,z:1};cropSet({x:c.x,y:c.y,z:+e.target.value})}});
+  document.addEventListener("input",function(e){if(e.target.id==="czoom"){var c=cur();cropSet({x:c.x,y:c.y,z:+e.target.value})}});
+  document.addEventListener("change",function(e){if(e.target.id==="d-photos"&&S.dedit){dsync();S.anim=false;render()}});
 })();
 function vDesign(){
   var d=S.dedit, isNew=!d.row;
@@ -451,10 +461,14 @@ function vDesign(){
   return '<div class="sheet'+(S.anim?' anim':'')+'" role="dialog" aria-label="'+(isNew?'Add a set':'Edit '+esc(d.name))+'"><form class="wrap" id="designForm">'+
     '<div class="top"><button class="iconbtn" type="button" aria-label="Close" data-close>'+IC.back+'</button><span></span></div>'+
     '<h1 class="bl" style="font-size:36px">'+(isNew?'Add a set':'Edit set')+'</h1>'+
-    (d.img?'<div class="cropper"><div class="cbox" id="cbox"><img id="cimg" src="'+esc(d.img)+'" alt="" draggable="false"'+cropStyle(d.crop||{x:50,y:50,z:1})+'></div>'+
-      '<div class="ctl"><p class="muted" style="margin:0;font-size:13px">This is how it shows in the shop. Drag the photo to move it, and zoom with the slider.</p>'+
-      '<label class="f" style="flex-direction:row;align-items:center;gap:10px">Zoom<input id="czoom" type="range" min="1" max="3" step="0.05" value="'+((d.crop&&d.crop.z)||1)+'" style="flex:1;min-height:0;padding:0;accent-color:var(--obsidian)"></label>'+
-      '<button type="button" class="link" data-creset style="background:none;border:0;padding:0;font:inherit;font-size:14px;cursor:pointer;align-self:flex-start">Reset to center</button></div></div>':'')+
+    (function(){var L=links(d.photos),ci=Math.min(d.ci||0,Math.max(L.length-1,0)),u=L.length?driveImg(L[ci]):(d.img||"");if(!u)return "";var c=(d.crops||[])[ci]||{x:50,y:50,z:1};
+      return '<div class="cropper">'+
+      (L.length>1?'<div class="cstrip">'+L.map(function(l,i){return '<button type="button" class="cth'+(i===ci?' on':'')+'" data-cpick="'+i+'" aria-label="Photo '+(i+1)+'"><img src="'+esc(driveImg(l))+'" alt=""'+cropStyle((d.crops||[])[i])+'>'+(i===0?'<span>Shop</span>':'')+'</button>'}).join("")+'</div>':'')+
+      '<div class="cbox" id="cbox"><img id="cimg" src="'+esc(u)+'" alt="" draggable="false"'+cropStyle(c)+'></div>'+
+      '<div class="ctl"><p class="muted" style="margin:0;font-size:13px">'+(L.length>1?'Photo '+(ci+1)+' of '+L.length+(ci===0?' · this is the shop photo':'')+'. ':'')+'Drag to move, zoom with the slider. This is how it shows in the shop.</p>'+
+      '<label class="f" style="flex-direction:row;align-items:center;gap:10px">Zoom<input id="czoom" type="range" min="1" max="3" step="0.05" value="'+c.z+'" style="flex:1;min-height:0;padding:0;accent-color:var(--obsidian)"></label>'+
+      '<div style="display:flex;gap:16px;flex-wrap:wrap"><button type="button" class="link" data-creset style="background:none;border:0;padding:0;font:inherit;font-size:14px;cursor:pointer">Reset to center</button>'+
+      (ci>0?'<button type="button" class="link" data-ccover style="background:none;border:0;padding:0;font:inherit;font-size:14px;cursor:pointer">Make this the shop photo</button>':'')+'</div></div></div>';})()+
     '<div class="sec card">'+
       '<label class="f">Set name<input id="d-name" required value="'+esc(d.name||"")+'"></label>'+
       '<div class="row2"><label class="f">Collection'+sel("d-col",COLS,d.collection||COLS[0])+'</label><label class="f">Price ($)<input id="d-price" inputmode="decimal" placeholder="Collection price" value="'+(d.price==null?"":d.price)+'"></label></div>'+
@@ -588,6 +602,9 @@ document.addEventListener("click",function(e){
   if(b.hasAttribute("data-invrm")){S.inv.splice(+b.getAttribute("data-invrm"),1);if(!S.inv.length)S.inv.push({d:"",a:""});render();return}
   if(b.hasAttribute("data-close")){S.open=null;S.add=null;S.dedit=null;render();return}
   if(b.hasAttribute("data-dedit")){var dr=+b.getAttribute("data-dedit");S.dedit=Object.assign({},(S.designs||[]).filter(function(x){return x.row===dr})[0]);S.anim=true;render();return}
+  if(b.hasAttribute("data-cpick")){dsync();S.dedit.ci=+b.getAttribute("data-cpick");S.anim=false;render();return}
+  if(b.hasAttribute("data-ccover")){dsync();var dv=S.dedit,L=links(dv.photos),i=dv.ci||0,cr=(dv.crops||[]).slice();
+    L.unshift(L.splice(i,1)[0]);while(cr.length<=i)cr.push(null);cr.unshift(cr.splice(i,1)[0]);dv.photos=L.join("\n");dv.crops=cr;dv.ci=0;dv.cropTouched=true;S.anim=false;render();toast("Shop photo changed. Tap Save to keep it");return}
   if(b.hasAttribute("data-creset")){cropSet({x:50,y:50,z:1});var zz=document.getElementById("czoom");if(zz)zz.value=1;return}
   if(b.hasAttribute("data-dnew")){S.dedit={show:true};S.anim=true;render();return}
   if(b.hasAttribute("data-tab")){S.tab=b.getAttribute("data-tab");S.q="";render();
@@ -626,7 +643,7 @@ document.addEventListener("submit",function(e){
     if(pr!==""&&!isFinite(Number(pr))){toast("Prices are numbers only",true);return}
     var body={row:dd.row,isNew:!dd.row,name:val("d-name"),collection:val("d-col"),price:pr===""?"":Number(pr),shape:val("d-shape"),length:val("d-length"),
       tag:val("d-tag"),photos:val("d-photos"),show:document.getElementById("d-show").checked};
-    if(dd.cropTouched){var cc=dd.crop;body.crop=(cc&&(Math.round(cc.x)!==50||Math.round(cc.y)!==50||cc.z>1.001))?cc:""}
+    if(dd.cropTouched){body.crops=(dd.crops||[]).slice(0,links(body.photos).length||1).map(function(cc){return (cc&&(Math.round(cc.x)!==50||Math.round(cc.y)!==50||cc.z>1.001))?cc:null})}
     if(!body.name){toast("Add a set name",true);return}
     Object.assign(dd,body);S.busy=true;render();
     api("admin_design",body).then(function(j){S.busy=false;S.designs=j.designs;S.dedit=null;render();toast(body.isNew?"Set added ♡":"Set saved")})
