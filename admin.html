@@ -38,6 +38,9 @@ input,select,textarea{width:100%;min-height:46px;padding:11px 13px;border-radius
 textarea{min-height:90px;resize:vertical}
 input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:2px solid var(--amethyst);outline-offset:2px}
 .row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.row2>*{min-width:0}
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
 /* top */
 .top{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .top img{width:150px;height:auto}
@@ -205,7 +208,10 @@ function summary(o){
   return bits.filter(Boolean).join(" · ");
 }
 function amount(o){return num(o.Quote)||0}
+function isKit(o){return o.Type==="Sizing kit"}
+function kitAmt(){return S.prices.sizing_kit!=null?money(S.prices.sizing_kit):"the kit price"}
 function nextAction(o){
+  if(isKit(o)){if(o.Status==="New"||o.Status==="Quoted"||o.Status==="Invoiced")return "Mark paid";if(["Paid","In production","Ready"].indexOf(o.Status)>=0)return o.Delivery==="Pickup"?"Picked up?":"Ship it"}
   switch(o.Status){
     case "New":return "Send invoice";
     case "Quoted":case "Invoiced":return "Mark paid";
@@ -246,10 +252,12 @@ function api(action, body){
       return j});
 }
 function toast(msg,err){var t=document.getElementById("toast");t.textContent=msg;t.className="toast"+(err?" err":"");t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(function(){t.hidden=true},3200)}
+function applyList(j){S.orders=j.orders||[];S.expenses=j.expenses||[];S.settings=j.settings||{};S.prices=j.prices||{};S.priceRows=j.priceRows||[];S.designs=j.designs||[];S.sheetUrl=j.sheetUrl||"";S.loaded=true}
 function load(quiet){
-  return api("admin_list").then(function(j){S.orders=j.orders||[];S.expenses=j.expenses||[];S.settings=j.settings||{};S.prices=j.prices||{};S.priceRows=j.priceRows||[];S.designs=j.designs||[];S.sheetUrl=j.sheetUrl||"";S.loaded=true;
+  if(!S.loaded){try{var cj=JSON.parse(localStorage.getItem("ln_admin_cache")||"null");if(cj){applyList(cj);S.cached=true;render()}}catch(x){}}
+  return api("admin_list").then(function(j){try{localStorage.setItem("ln_admin_cache",JSON.stringify(j))}catch(x){}S.cached=false;S.orders=j.orders||[];S.expenses=j.expenses||[];S.settings=j.settings||{};S.prices=j.prices||{};S.priceRows=j.priceRows||[];S.designs=j.designs||[];S.sheetUrl=j.sheetUrl||"";S.loaded=true;
     if(S.open)S.open=S.orders.filter(function(o){return o["Order ID"]===S.open["Order ID"]})[0]||null;render()})
-  .catch(function(e){if(e.code==="bad_password"||e.code==="no_password"){S.pw="";try{localStorage.removeItem("ln_admin_pw")}catch(x){}render(e.message==="bad_password"?"Wrong password.":e.message)}else if(!quiet)toast("Couldn't load orders: "+e.message,true)});
+  .catch(function(e){if(e.code==="bad_password"||e.code==="no_password"){S.pw="";try{localStorage.removeItem("ln_admin_pw");localStorage.removeItem("ln_admin_cache")}catch(x){}render(e.message==="bad_password"?"Wrong password.":e.message)}else if(!quiet)toast("Couldn't load orders: "+e.message,true)});
 }
 function replaceOrder(o){S.editingInv=null;S.orders=S.orders.map(function(x){return x["Order ID"]===o["Order ID"]?o:x});if(S.open&&S.open["Order ID"]===o["Order ID"])S.open=o}
 
@@ -264,15 +272,20 @@ function vLogin(msg){
 function counts(){
   var c={quote:0,confirm:0,due:0,making:0};
   S.orders.forEach(function(o){
-    if(o.Status==="New")c.quote++;
-    if(o.Status==="Quoted"||o.Status==="Invoiced")c.confirm++;
+    if(o.Status==="New"&&!isKit(o))c.quote++;
+    if(o.Status==="Quoted"||o.Status==="Invoiced"||(o.Status==="New"&&isKit(o)))c.confirm++;
     if((o.Status==="Paid"||o.Status==="In production"||o.Status==="Ready")){c.making++;var n=daysTo(o["Due date"]);if(n!=null&&n<=7)c.due++}
   });return c;
 }
 function needs(){
   var out=[];
   S.orders.forEach(function(o){
-    var n=daysTo(o["Due date"]);
+    var n=daysTo(o["Due date"]),fn=String(o.Name||"they").split(" ")[0];
+    if(isKit(o)){
+      if(o.Status==="New")out.push({o:o,p:2,t:"Did "+fn+" send "+kitAmt()+"?",s:"Sizing kit · check Venmo",b:"Mark paid"});
+      else if(["Paid","In production","Ready"].indexOf(o.Status)>=0)out.push({o:o,p:3,t:(o.Delivery==="Pickup"?"Hand off ":"Ship ")+fn+"'s sizing kit",s:"Sizing kit · paid",b:nextAction(o)});
+      return;
+    }
     if(o.Status==="New")out.push({o:o,p:1,t:"Invoice "+(o.Name||"order"),s:summary(o),b:"Invoice"});
     else if(o.Status==="Quoted"||o.Status==="Invoiced")out.push({o:o,p:2,t:"Did "+(String(o.Name||"they").split(" ")[0])+" pay?",s:(o.Source&&o.Source!=="Order form"?o.Source+" · ":"")+"invoiced "+money(amount(o)),b:"Mark paid"});
     else if(["Paid","In production","Ready"].indexOf(o.Status)>=0&&n!=null&&n<=3)out.push({o:o,p:n<0?0:3,t:(n<0?"Overdue: ":"Due "+fmtDay(o["Due date"])+": ")+(o.Name||""),s:summary(o),b:nextAction(o)});
@@ -360,7 +373,15 @@ function kv(k,v){return v===""||v==null?"":'<div class="kv"><span>'+esc(k)+'</sp
 function vOrder(o){
   var st=o.Status, hasEmail=/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(o.Email||"")), act="";
   var noMail=hasEmail?'':'<p class="note">No email on this order, so nothing is sent. Message them on '+esc(o.Source||"Instagram")+' instead.</p>';
-  if(st==="New")act=invEditor(o);
+  if(isKit(o)&&["New","Quoted","Invoiced"].indexOf(st)>=0)act='<div class="sec card"><h2 class="cz">Sizing kit · waiting on '+esc(kitAmt())+'</h2>'+
+    '<p style="margin:0;font-size:15px">They were told to send <b>'+esc(kitAmt())+'</b> on Venmo with <b>'+esc(o["Order ID"])+'</b> in the note. Check Venmo, then mark it paid.</p>'+noMail+
+    '<button class="btn" type="button" data-do="kitpaid">'+(hasEmail?"Mark paid & email them":"Mark paid")+'</button>'+
+    (hasEmail?'<button class="btn alt" type="button" data-do="kitpaidquiet">Mark paid, no email</button>':'')+'</div>';
+  else if(isKit(o)&&["Paid","In production","Ready"].indexOf(st)>=0)act=o.Delivery==="Pickup"?
+    '<div class="sec card"><h2 class="cz">Paid ♡ · hand off the kit</h2><button class="btn" type="button" data-do="pickedup">Mark picked up</button></div>':
+    '<div class="sec card"><h2 class="cz">Paid ♡ · ship the kit</h2><label class="f">Tracking number <span class="muted" style="font-weight:400">(optional)</span><input id="f-track" value="'+esc(o["Tracking #"]||"")+'" autocapitalize="characters"></label>'+noMail+
+    '<button class="btn" type="button" data-do="shipped">'+(hasEmail?"Mark shipped & email them":"Mark shipped")+'</button></div>';
+  else if(st==="New")act=invEditor(o);
   else if(st==="Quoted"||st==="Invoiced")act='<div class="sec card"><h2 class="cz">Waiting on payment</h2>'+
     '<p style="margin:0;font-size:15px">Invoiced <b>'+money(amount(o))+'</b>. Check Venmo for a payment with <b>'+esc(o["Order ID"])+'</b> in the note.</p>'+noMail+
     '<button class="btn" type="button" data-do="paid">'+(hasEmail?"Mark paid & email them":"Mark paid")+'</button>'+
@@ -381,7 +402,7 @@ function vOrder(o){
     '<div class="top"><button class="iconbtn" type="button" aria-label="Back" data-close>'+IC.back+'</button><span class="pill'+(st==="Cancelled"?" out":"")+'">'+esc(st)+'</span></div>'+
     '<div><p class="muted" style="margin:0 0 4px;font-size:13px">'+esc(o["Order ID"])+' · '+esc(o.Source||"")+' · '+esc(d(o.Submitted)?d(o.Submitted).toLocaleDateString():"")+'</p>'+
     '<h1 class="bl" style="font-size:36px;line-height:1.05">'+esc(o.Name||"(no name)")+'</h1></div>'+
-    (st!=="New"&&st!=="Cancelled"?'<div class="card" style="padding:14px 8px">'+starsHtml(o)+'</div>':'')+
+    (st!=="New"&&st!=="Cancelled"&&!isKit(o)?'<div class="card" style="padding:14px 8px">'+starsHtml(o)+'</div>':'')+
     act+
     '<div class="sec card"><h2 class="cz">The order</h2><div>'+
       kv("Type",o.Type)+kv("Set(s)",o.Design)+kv("Collection",o.Collection)+kv("Tier",o.Tier)+kv("Shape",o.Shape)+kv("Length",o.Length)+
@@ -398,9 +419,10 @@ function vOrder(o){
       kv("Phone",o.Phone)+kv("Delivery",o.Delivery==="Ship"?"Ship":o.Delivery==="Pickup"?"Local pickup":o.Delivery)+kv("Address",addr)+kv("Tracking",o["Tracking #"])+'</div></div>'+
     '<div class="sec card"><h2 class="cz">Edit</h2>'+
       '<div class="row2"><label class="f">Status<select id="e-status">'+["New","Quoted","Invoiced","Paid","In production","Ready","Shipped","Picked up","Cancelled"].map(function(s){return '<option'+(s===st?" selected":"")+'>'+s+'</option>'}).join("")+'</select></label>'+
-      '<label class="f">Quote ($)<input id="e-quote" inputmode="decimal" value="'+esc(o.Quote)+'"></label></div>'+
+      '<label class="f">'+(isKit(o)?'Paid ($)':'Quote ($)')+'<input id="e-quote" inputmode="decimal" value="'+esc(o.Quote)+'"></label></div>'+
+      (isKit(o)?'<label class="f">Tracking #<input id="e-track" value="'+esc(o["Tracking #"]||"")+'"></label><input id="e-due" type="hidden" value="'+esc(isoDay(o["Due date"]))+'">':
       '<div class="row2"><label class="f">Due date<input id="e-due" type="date" value="'+esc(isoDay(o["Due date"]))+'"></label>'+
-      '<label class="f">Tracking #<input id="e-track" value="'+esc(o["Tracking #"]||"")+'"></label></div>'+
+      '<label class="f">Tracking #<input id="e-track" value="'+esc(o["Tracking #"]||"")+'"></label></div>')+
       '<label class="f">Private notes<textarea id="e-notes" placeholder="Only you see these">'+esc(o["Internal notes"]||"")+'</textarea></label>'+
       '<button class="btn alt" type="button" data-do="save">Save changes</button></div>'+
     (st!=="Cancelled"?'<p style="text-align:center;margin:0">'+(S.confirmCancel?'<button class="btn small" type="button" data-do="cancel">Yes, cancel this order</button> <button class="link" type="button" data-nocancel>Keep it</button>':'<button class="link" type="button" data-askcancel>Cancel order</button>')+'</p>':'')+
@@ -489,7 +511,7 @@ function vShop(){
   var ds=S.designs||[], live=ds.filter(function(x){return x.show}).length;
   var group=function(c){var l=ds.filter(function(x){return (x.collection||"Other")===c});if(!l.length)return "";
     return '<h3 class="cz" style="margin:6px 0 -2px;color:var(--muted)">'+esc(c)+'</h3><div class="card list">'+l.map(function(x){
-      return '<div class="drow'+(x.show?'':' off')+'"><span class="th">'+(x.img?'<img src="'+esc(x.img)+'" alt="" loading="lazy"'+cropStyle(x.crop)+'>':'<img src="'+ART.sparkleDark+'" alt="" class="sp">')+'</span>'+
+      return '<div class="drow'+(x.show?'':' off')+'"><span class="th">'+(x.img?'<img src="'+esc(String(x.img).replace(/=w800$/,"=w200"))+'" alt="" loading="lazy"'+cropStyle(x.crop)+'>':'<img src="'+ART.sparkleDark+'" alt="" class="sp">')+'</span>'+
         '<button type="button" class="tx edit" data-dedit="'+x.row+'" aria-label="Edit '+esc(x.name)+'"><b>'+esc(x.name)+'</b><small>'+(x.shape?esc(x.shape)+(x.length?', '+esc(x.length):''):'')+(x.tag?' · '+esc(x.tag):'')+(x.show?'':' · hidden')+'</small><span class="ed">Edit ›</span></button>'+
         '<label class="pr">$<input type="text" inputmode="decimal" data-dprice="'+x.row+'" value="'+(x.price==null?"":x.price)+'" placeholder="'+(S.prices["premade_"+(x.collection||"").toLowerCase().replace(/ /g,"_")]!=null?S.prices["premade_"+x.collection.toLowerCase().replace(/ /g,"_")]:"—")+'" aria-label="Price for '+esc(x.name)+'"></label>'+
         '<label class="sw" title="Show on the order form"><input type="checkbox" data-dshow="'+x.row+'"'+(x.show?' checked':'')+' aria-label="Show '+esc(x.name)+' on the order form"><span></span></label></div>'}).join("")+'</div>'};
@@ -583,6 +605,8 @@ function act(kind){
     return run(api("admin_email",{id:id,kind:"quote",set:{Status:"Quoted",Quote:q,"Invoice link":val("f-inv"),"Due date":val("f-due")}}),mailed)}
   if(kind==="paidnow"){var t2=S.inv?invTotal(S.inv):0;var set2={Status:"Paid","Due date":val("f-due")};if(t2){set2.Quote=String(t2);set2["Invoice items"]=JSON.stringify(S.inv.map(function(x){return {d:x.d,a:num(x.a)}}))}
     return run(api("admin_update",{id:id,set:set2}),"Marked paid")}
+  if(kind==="kitpaid"||kind==="kitpaidquiet"){var ks={Status:"Paid"};if(S.prices.sizing_kit!=null&&!num(o.Quote))ks.Quote=String(S.prices.sizing_kit);
+    return kind==="kitpaid"?run(api("admin_email",{id:id,kind:"paid",set:ks}),mailed):run(api("admin_update",{id:id,set:ks}),"Marked paid")}
   if(kind==="paid")return run(api("admin_email",{id:id,kind:"paid",set:{Status:"Paid"}}),mailed);
   if(kind==="paidquiet")return run(api("admin_update",{id:id,set:{Status:"Paid"}}),"Marked paid");
   if(kind==="making")return run(api("admin_update",{id:id,set:{Status:"In production"}}),"In production ♡");
@@ -617,7 +641,7 @@ document.addEventListener("click",function(e){
   if(b.hasAttribute("data-askdelete")){S.confirmDelete=true;render();return}
   if(b.hasAttribute("data-nodelete")){S.confirmDelete=false;render();return}
   if(b.hasAttribute("data-nocancel")){S.confirmCancel=false;render();return}
-  if(b.hasAttribute("data-signout")){S.pw="";try{localStorage.removeItem("ln_admin_pw")}catch(x){}S.orders=[];render();return}
+  if(b.hasAttribute("data-signout")){S.pw="";try{localStorage.removeItem("ln_admin_pw");localStorage.removeItem("ln_admin_cache")}catch(x){}S.orders=[];render();return}
   if(b.hasAttribute("data-do")&&!S.busy){act(b.getAttribute("data-do"))}
 });
 document.addEventListener("input",function(e){if(e.target.id==="q"){S.q=e.target.value;render()}

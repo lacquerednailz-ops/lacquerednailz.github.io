@@ -161,6 +161,7 @@ input:focus,textarea:focus,select:focus,.opt:focus-visible,.chip:focus-visible,.
 .steps-next{list-style:none;margin:6px 0 4px;padding:0;text-align:left;display:flex;flex-direction:column;gap:10px;width:100%}
 .steps-next li{display:flex;gap:10px;font-size:14px;line-height:1.4;color:var(--chrome)}
 .steps-next b{color:var(--porcelain);font-weight:600}
+.steps-next b.vh{color:var(--lilac)}
 .steps-next .n{flex-shrink:0;width:24px;height:24px;border-radius:12px;border:1px solid var(--amethyst);display:grid;place-items:center;font:600 12px 'Cinzel',serif;color:var(--lilac)}
 .prod .tick{display:none;position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:14px;background:var(--lilac);display:grid;place-items:center}
 .prod .tick path{stroke:var(--obsidian)}
@@ -321,6 +322,7 @@ var TIERS = [
 // The sets in the shop. Once BACKEND is set, these come from the Designs tab in
 // your Google Sheet. The samples below only show in demo mode (BACKEND empty).
 var DESIGNS = [];
+var VENMO = "fuji_elise";
 var SAMPLE_DESIGNS = [
   {id:"s1", name:"Sample set 1", collection:"after_dark", price:null, img:"", shape:"Stiletto", length:"Long"},
   {id:"s2", name:"Sample set 2", collection:"after_dark", price:null, img:"", shape:"Almond", length:"Medium"},
@@ -549,14 +551,17 @@ V.review = function(){
   '<div class="group">'+
   '<label class="check"><input type="checkbox" data-bind="agreePolicies" '+(S.agreePolicies?"checked":"")+'><span>I\'ve read the <button type="button" class="linkbtn" data-policies>shop policies</button> and understand every set is handmade, so small variations are normal.</span></label>'+
   (needPhoto?'<label class="check"><input type="checkbox" data-bind="agreePhoto" '+(S.agreePhoto?"checked":"")+'><span>I understand photo sizing is an estimate, and Lacquered Nailz isn\'t responsible for fit issues from photo sizing.</span></label>':'')+
-  '<label class="check"><input type="checkbox" data-bind="agreePayment" '+(S.agreePayment?"checked":"")+'><span>My order is confirmed only once my invoice is paid in full. No returns on custom or change-of-mind orders.</span></label>'+
+  '<label class="check"><input type="checkbox" data-bind="agreePayment" '+(S.agreePayment?"checked":"")+'><span>'+(S.type==="kit"?'My kit ships once I send the payment on Venmo.':'My order is confirmed only once my invoice is paid in full. No returns on custom or change-of-mind orders.')+'</span></label>'+
   '</div>';
 };
 V.done = function(){
+  var kit=S.type==="kit", vh=VENMO?"@"+VENMO:"", kp=PRICES.sizing_kit!=null?money(PRICES.sizing_kit):"";
+  var steps=kit?[["Send "+(kp||"the kit price")+" on Venmo",(vh?'<b class="vh">'+esc(vh)+'</b> · ':"")+"put "+esc(S.orderId)+" in the note"],["Your sizing kit ships","within about 3 business days of payment"],["Find your sizes","then order your set with them"]]:
+    [["I review your request","within 1–2 days"],["You get an invoice by email","with the total and how to pay"],["Pay on Venmo",(vh?'<b class="vh">'+esc(vh)+'</b> · ':"")+"put "+esc(S.orderId)+" in the note"],["I make your set","in about 2 weeks, then ship or pickup"]];
   return '<div class="intro done"><img class="star" src="'+ART.sparkleLight+'" alt="">'+
-  '<h1>Request received ♡</h1><p class="lead">Thank you! I\'ll review your order and email your invoice to <b>'+esc(S.email)+'</b>. Production starts once it\'s paid.</p>'+
+  '<h1>'+(kit?'Order received ♡':'Request received ♡')+'</h1><p class="lead">'+(kit?'Thank you! Send '+(kp||'the payment')+' on Venmo'+(vh?' to <b>'+esc(vh)+'</b>':'')+' and your sizing kit ships right away. Details are also in your email at <b>'+esc(S.email)+'</b>.':'Thank you! I\'ll review your order and email your invoice to <b>'+esc(S.email)+'</b>. Production starts once it\'s paid.')+'</p>'+
   '<p class="hint">Your order number</p><p class="oid">'+esc(S.orderId)+'</p>'+
-  '<ol class="steps-next">'+[["I review your request","within 1–2 days"],["You get an invoice by email","with the total and how to pay"],["Pay on Venmo","put "+esc(S.orderId)+" in the note"],[S.type==="kit"?"Your sizing kit ships":"I make your set",S.type==="kit"?"in about 3 business days":"in about 2 weeks, then ship or pickup"]].map(function(x,i){return '<li><span class="n">'+(i+1)+'</span><span><b>'+x[0]+'</b> · '+x[1]+'</span></li>'}).join("")+'</ol>'+
+  '<ol class="steps-next">'+steps.map(function(x,i){return '<li><span class="n">'+(i+1)+'</span><span><b>'+x[0]+'</b> · '+x[1]+'</span></li>'}).join("")+'</ol>'+
   '<p class="hint">Questions? DM me on Instagram <a href="https://www.instagram.com/lacquered.nailz/" target="_blank" rel="noopener" style="color:var(--lilac)">@lacquered.nailz</a> or email <a href="mailto:shoplacquerednailz@gmail.com?subject='+encodeURIComponent('Order '+S.orderId)+'" style="color:var(--lilac)">shoplacquerednailz@gmail.com</a> with your order number.</p></div>';
 };
 
@@ -731,12 +736,9 @@ function submit(){
 
 /* Load live prices from the Sheet's Prices tab */
 if(BACKEND){
-  fetch(BACKEND+"?action=catalog").then(function(r){return r.json()}).then(function(j){
-    if(!j||!j.ok)return;
-    if(j.prices)for(var k in j.prices)PRICES[k]=j.prices[k];
-    if(j.designs)DESIGNS=j.designs;
-    render();
-  }).catch(function(){});
+  var useCat=function(j){if(!j||!j.ok)return;if(j.prices)for(var k in j.prices)PRICES[k]=j.prices[k];if(j.designs)DESIGNS=j.designs;if(j.venmo)VENMO=String(j.venmo).replace(/^@/,"");render()};
+  try{var cc=JSON.parse(localStorage.getItem("ln_catalog")||"null");if(cc)useCat(cc)}catch(e){}
+  fetch(BACKEND+"?action=catalog").then(function(r){return r.json()}).then(function(j){useCat(j);try{localStorage.setItem("ln_catalog",JSON.stringify(j))}catch(e){}}).catch(function(){});
 } else {
   DESIGNS = SAMPLE_DESIGNS;
 }
