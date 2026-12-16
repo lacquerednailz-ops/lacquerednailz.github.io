@@ -130,6 +130,14 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 .brandbar{display:flex;justify-content:center;padding:4px 0 0}
 .brandbar img{width:190px;height:auto}
 /* shop */
+.strow .tx{min-width:0}.strow.low .tx small{color:#B3261E;font-weight:600}
+.stc{display:flex;align-items:center;gap:4px;flex-shrink:0}
+.strow .tx b{font-size:14px;white-space:normal}
+.stc .sb{min-width:32px;height:34px;padding:0 5px;border-radius:10px;border:1px solid var(--line);background:#fff;font:600 13px 'Hanken Grotesk',sans-serif;color:var(--obsidian);cursor:pointer}
+.stc input{width:48px;min-height:34px;padding:4px;text-align:center;font-family:'Cinzel',serif;font-weight:600;font-size:15px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.sizes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.sizes label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--muted);text-align:center}
+.sizes input{text-align:center;padding:8px 4px;min-height:42px;font-family:'Cinzel',serif;font-weight:600;font-size:16px}
 .cropper{display:flex;flex-direction:column;gap:10px}
 .cbox{width:min(100%,320px);aspect-ratio:1/1;align-self:center;border-radius:18px;overflow:hidden;background:var(--obsidian);touch-action:none;cursor:grab;box-shadow:0 0 0 1px var(--line)}
 .cbox:active{cursor:grabbing}.cbox img{width:100%;height:100%;object-fit:cover;display:block;user-select:none;-webkit-user-drag:none}
@@ -238,6 +246,7 @@ var IC={
   home:function(c){return '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C12.4 9 15 11.6 22 12C15 12.4 12.4 15 12 22C11.6 15 9 12.4 2 12C9 11.6 11.6 9 12 2Z" fill="'+c+'"/></svg>'},
   plus:'<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5 V19 M5 12 H19" stroke="#CDB8EF" stroke-width="2.2" stroke-linecap="round"/></svg>',
   bag:function(c){return '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8z M9 8V6a3 3 0 0 1 6 0v2" stroke="'+c+'" stroke-width="1.8" fill="none" stroke-linejoin="round" stroke-linecap="round"/></svg>'},
+  people:function(c){return '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5" stroke="'+c+'" stroke-width="1.8" fill="none"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.8a3.3 3.3 0 0 1 0 6.4M18.5 14.8c1.6.8 2.7 2.5 3 5.2" stroke="'+c+'" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>'},
   sheet:function(c){return '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z M4 10h16 M4 15h16 M10 10v10" stroke="'+c+'" stroke-width="1.8" fill="none" stroke-linejoin="round"/></svg>'},
   chart:function(c){return '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 V12 M10 20 V6 M16 20 V10 M22 20 H2" stroke="'+c+'" stroke-width="1.8" stroke-linecap="round"/></svg>'},
   refresh:'<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12 A8 8 0 1 1 17 5.8 M20 4 V9 H15" stroke="#151218" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>'
@@ -252,10 +261,10 @@ function api(action, body){
       return j});
 }
 function toast(msg,err){var t=document.getElementById("toast");t.textContent=msg;t.className="toast"+(err?" err":"");t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(function(){t.hidden=true},3200)}
-function applyList(j){S.orders=j.orders||[];S.expenses=j.expenses||[];S.settings=j.settings||{};S.prices=j.prices||{};S.priceRows=j.priceRows||[];S.designs=j.designs||[];S.sheetUrl=j.sheetUrl||"";S.loaded=true}
+function applyList(j){S.customers=j.customers||[];S.stock=j.stock||[];S.orders=j.orders||[];S.expenses=j.expenses||[];S.settings=j.settings||{};S.prices=j.prices||{};S.priceRows=j.priceRows||[];S.designs=j.designs||[];S.sheetUrl=j.sheetUrl||"";S.loaded=true}
 function load(quiet){
   if(!S.loaded){try{var cj=JSON.parse(localStorage.getItem("ln_admin_cache")||"null");if(cj){applyList(cj);S.cached=true;render()}}catch(x){}}
-  return api("admin_list").then(function(j){try{localStorage.setItem("ln_admin_cache",JSON.stringify(j))}catch(x){}S.cached=false;S.orders=j.orders||[];S.expenses=j.expenses||[];S.settings=j.settings||{};S.prices=j.prices||{};S.priceRows=j.priceRows||[];S.designs=j.designs||[];S.sheetUrl=j.sheetUrl||"";S.loaded=true;
+  return api("admin_list").then(function(j){try{localStorage.setItem("ln_admin_cache",JSON.stringify(j))}catch(x){}S.cached=false;S.orders=j.orders||[];S.expenses=j.expenses||[];S.settings=j.settings||{};S.prices=j.prices||{};S.priceRows=j.priceRows||[];S.designs=j.designs||[];S.customers=j.customers||[];S.stock=j.stock||[];S.sheetUrl=j.sheetUrl||"";S.loaded=true;
     if(S.open)S.open=S.orders.filter(function(o){return o["Order ID"]===S.open["Order ID"]})[0]||null;render()})
   .catch(function(e){if(e.code==="bad_password"||e.code==="no_password"){S.pw="";try{localStorage.removeItem("ln_admin_pw");localStorage.removeItem("ln_admin_cache")}catch(x){}render(e.message==="bad_password"?"Wrong password.":e.message)}else if(!quiet)toast("Couldn't load orders: "+e.message,true)});
 }
@@ -290,7 +299,9 @@ function needs(){
     else if(o.Status==="Quoted"||o.Status==="Invoiced")out.push({o:o,p:2,t:"Did "+(String(o.Name||"they").split(" ")[0])+" pay?",s:(o.Source&&o.Source!=="Order form"?o.Source+" · ":"")+"invoiced "+money(amount(o)),b:"Mark paid"});
     else if(["Paid","In production","Ready"].indexOf(o.Status)>=0&&n!=null&&n<=3)out.push({o:o,p:n<0?0:3,t:(n<0?"Overdue: ":"Due "+fmtDay(o["Due date"])+": ")+(o.Name||""),s:summary(o),b:nextAction(o)});
   });
-  return out.sort(function(a,b){return a.p-b.p}).slice(0,5);
+  var lows=(S.stock||[]).filter(function(x){return x.count<=x.low});
+  if(lows.length)out.push({o:null,p:4,t:"Low stock: "+lows.slice(0,2).map(function(x){return x.item.replace(/^Tips · /,"")+" ("+x.count+")"}).join(", ")+(lows.length>2?" +"+(lows.length-2)+" more":""),s:"Restock soon",b:"Stock",stock:true});
+  return out.sort(function(a,b){return a.p-b.p}).slice(0,6);
 }
 function vHome(){
   var c=counts(), nd=needs(), q=S.q.trim().toLowerCase();
@@ -313,8 +324,8 @@ function vHome(){
     '</div></div>'+
   (nd.length?'<section class="group" style="display:flex;flex-direction:column;gap:10px"><h2 class="bl" style="font-size:30px">Needs you</h2>'+
     nd.map(function(x){var k=/paid/i.test(x.b)?"pay":/^Overdue/.test(x.t)?"late":/Invoice/i.test(x.b)?"":"due";
-      return '<div class="card need"><span class="ic '+k+'" aria-hidden="true">'+(k==="pay"?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v18M16.5 7.5c-.8-1.3-2.4-2-4.5-2-2.6 0-4.3 1.3-4.3 3.2 0 4.4 9 2.3 9 6.8 0 2-1.9 3.3-4.7 3.3-2.2 0-4-.8-4.8-2.3"/></svg>':k===""?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>':'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></svg>')+'</span><div class="tx"><b>'+esc(x.t)+'</b><small>'+esc(x.s)+' · '+esc(x.o["Order ID"])+'</small></div>'+
-      '<button class="btn small'+(x.p===2?" alt":"")+'" type="button" data-open="'+esc(x.o["Order ID"])+'">'+esc(x.b)+'</button></div>'}).join("")+'</section>':'')+
+      return '<div class="card need"><span class="ic '+k+'" aria-hidden="true">'+(k==="pay"?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v18M16.5 7.5c-.8-1.3-2.4-2-4.5-2-2.6 0-4.3 1.3-4.3 3.2 0 4.4 9 2.3 9 6.8 0 2-1.9 3.3-4.7 3.3-2.2 0-4-.8-4.8-2.3"/></svg>':k===""?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>':'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></svg>')+'</span><div class="tx"><b>'+esc(x.t)+'</b><small>'+esc(x.s)+(x.o?' · '+esc(x.o["Order ID"]):'')+'</small></div>'+
+      '<button class="btn small'+(x.p===2?" alt":"")+'" type="button" '+(x.stock?'data-view="shop"':'data-open="'+esc(x.o["Order ID"])+'"')+'>'+esc(x.b)+'</button></div>'}).join("")+'</section>':'')+
   '<section style="display:flex;flex-direction:column;gap:12px">'+
     '<div style="display:flex;justify-content:space-between;align-items:baseline"><h2 class="bl" style="font-size:30px">Orders</h2><button class="link" type="button" data-refresh>Refresh</button></div>'+
     '<label class="search">'+IC.search+'<input id="q" type="search" placeholder="Search name, order # or @handle" value="'+esc(S.q)+'" aria-label="Search orders"></label>'+
@@ -413,7 +424,7 @@ function vOrder(o){
         (o["Inspo photos"]?'<a class="btn alt small" style="display:inline-flex;align-items:center;text-decoration:none" href="'+esc(o["Inspo photos"])+'" target="_blank" rel="noopener">Inspo photos</a>':'')+
         (o["Sizing photos"]?'<a class="btn alt small" style="display:inline-flex;align-items:center;text-decoration:none" href="'+esc(o["Sizing photos"])+'" target="_blank" rel="noopener">Sizing photos</a>':'')+'</div>':'')+
     '</div>'+
-    '<div class="sec card"><h2 class="cz">Customer</h2><div>'+
+    '<div class="sec card"><div style="display:flex;justify-content:space-between;align-items:baseline"><h2 class="cz">Customer</h2>'+(ckey(o)?'<button type="button" class="link" data-custof="'+esc(ckey(o))+'" style="background:none;border:0;cursor:pointer;font:inherit;font-size:14px">View profile ›</button>':'')+'</div><div>'+
       (o.Email?'<div class="kv"><span>Email</span><b><a href="mailto:'+esc(o.Email)+'?subject='+encodeURIComponent("Your Lacquered Nailz order "+o["Order ID"])+'">'+esc(o.Email)+'</a></b></div>':'')+
       (o.Instagram?'<div class="kv"><span>Instagram</span><b><a href="https://instagram.com/'+esc(String(o.Instagram).replace(/^@/,""))+'" target="_blank" rel="noopener">'+esc(o.Instagram)+'</a></b></div>':'')+
       kv("Phone",o.Phone)+kv("Delivery",o.Delivery==="Ship"?"Ship":o.Delivery==="Pickup"?"Local pickup":o.Delivery)+kv("Address",addr)+kv("Tracking",o["Tracking #"])+'</div></div>'+
@@ -507,6 +518,57 @@ function vDesign(){
 
 /* Sales */
 var COLS=["After Dark","Bare Bones","Sweet Venom","Beautiful Chaos"];
+/* Clients */
+function ckey(o){var e=String(o.Email||o.email||"").trim().toLowerCase();if(e)return e;var ig=String(o.Instagram||o.instagram||"").trim().toLowerCase().replace(/^@/,"");return ig?"ig:"+ig:""}
+var DONE_ST=["Paid","In production","Ready","Shipped","Picked up"];
+function clients(){var m={};
+  (S.customers||[]).forEach(function(c){m[c.key]={key:c.key,name:c.name,email:c.email,instagram:c.instagram,phone:c.phone,sizes:c.sizes,notes:c.notes,orders:[]}});
+  S.orders.forEach(function(o){var k=ckey(o);if(!k)return;var c=m[k]||(m[k]={key:k,name:"",email:o.Email||"",instagram:"",phone:"",sizes:"",notes:"",orders:[]});
+    c.orders.push(o);c.name=c.name||o.Name||"";c.instagram=c.instagram||o.Instagram||"";c.phone=c.phone||o.Phone||"";c.email=c.email||o.Email||"";if(!c.addr&&o.Address)c.addr=o.Address});
+  return Object.keys(m).map(function(k){var c=m[k];c.orders.sort(function(a,b){return (d(b.Submitted)||0)-(d(a.Submitted)||0)});
+    if(!c.sizes){var w=c.orders.filter(function(o){return /\d/.test(o.Sizes||"")})[0];if(w)c.sizes=w.Sizes}
+    c.spent=c.orders.filter(function(o){return DONE_ST.indexOf(o.Status)>=0}).reduce(function(t,o){return t+num(o.Quote)},0);
+    c.last=c.orders[0]?d(c.orders[0].Submitted):null;return c}).sort(function(a,b){return (b.last||0)-(a.last||0)});
+}
+function parseSizes(t){var m=/L:\s*([^/]*)\/\s*R:\s*(.*)/i.exec(String(t||""));var sp=function(x){var a=String(x||"").split("-").map(function(v){return v.trim()});while(a.length<5)a.push("");return a.slice(0,5)};return m?{L:sp(m[1]),R:sp(m[2])}:{L:["","","","",""],R:["","","","",""]}}
+function vClients(){var q=(S.cq||"").trim().toLowerCase(), list=clients().filter(function(c){return !q||[c.name,c.email,c.instagram,c.phone].join(" ").toLowerCase().indexOf(q)>=0});
+  return '<div class="wrap"><div><h1 class="bl" style="font-size:40px">Clients</h1><p class="muted" style="margin:4px 0 0;font-size:14px">'+clients().length+' customers · sizes and notes save automatically from orders</p></div>'+
+  '<label class="f"><span class="sr">Search clients</span><input id="cq" type="search" placeholder="Search name, email, @handle" value="'+esc(S.cq||"")+'" autocomplete="off"></label>'+
+  (list.length?'<div class="card list">'+list.map(function(c){var ini=(c.name||c.email||"?").split(" ").map(function(x){return x[0]}).join("").slice(0,2).toUpperCase();
+    return '<button type="button" class="orow" data-cust="'+esc(c.key)+'"><span class="av">'+esc(ini)+'</span><span class="tx"><span class="l1"><b>'+esc(c.name||c.email)+'</b><span class="muted" style="font-size:13px;white-space:nowrap">'+c.orders.length+(c.orders.length===1?' order':' orders')+'</span></span>'+
+      '<small class="muted">'+esc([c.instagram,c.sizes?"sizes saved":"no sizes yet",c.spent?money(c.spent)+" spent":""].filter(Boolean).join(" · "))+'</small></span></button>'}).join("")+'</div>':'<div class="card empty">'+(q?'No one matches that search.':'Your customers show up here after their first order.')+'</div>')+
+  '</div>';
+}
+function vCust(){var c=clients().filter(function(x){return x.key===S.cust})[0];if(!c)return "";var sz=S.csz||parseSizes(c.sizes);S.csz=sz;
+  var row=function(h){return '<div class="sizes">'+["Thumb","Index","Middle","Ring","Pinky"].map(function(f,i){return '<label>'+f+'<input data-csz="'+h+'" data-i="'+i+'" inputmode="numeric" maxlength="3" value="'+esc(sz[h][i])+'"></label>'}).join("")+'</div>'};
+  return '<div class="sheet'+(S.anim?' anim':'')+'" role="dialog" aria-label="'+esc(c.name)+'"><div class="wrap">'+
+    '<div class="top"><button class="iconbtn" type="button" aria-label="Back" data-close>'+IC.back+'</button><span class="pill">'+c.orders.length+(c.orders.length===1?' order':' orders')+'</span></div>'+
+    '<h1 class="bl" style="font-size:36px;line-height:1.05">'+esc(c.name||c.email||"Customer")+'</h1>'+
+    '<div class="grid3"><div class="card"><b>'+c.orders.length+'</b><span class="muted">orders</span></div><div class="card"><b>'+money(c.spent)+'</b><span class="muted">spent</span></div><div class="card"><b>'+(c.last?c.last.toLocaleDateString(undefined,{month:"short",day:"numeric"}):"—")+'</b><span class="muted">last order</span></div></div>'+
+    '<div class="sec card"><h2 class="cz">Contact</h2><div>'+
+      (c.email?'<div class="kv"><span>Email</span><b><a href="mailto:'+esc(c.email)+'">'+esc(c.email)+'</a></b></div>':'')+
+      (c.instagram?'<div class="kv"><span>Instagram</span><b><a href="https://instagram.com/'+esc(String(c.instagram).replace(/^@/,""))+'" target="_blank" rel="noopener">'+esc(c.instagram)+'</a></b></div>':'')+
+      kv("Phone",c.phone)+kv("Last address",c.addr||"")+'</div></div>'+
+    '<form class="sec card" id="custForm"><h2 class="cz">Nail sizes</h2><p class="muted" style="margin:0;font-size:13px">Thumb to pinky. Filled in from their orders; edit if they re-size.</p>'+
+      '<h3 class="cz" style="margin:4px 0 -4px;color:var(--muted)">Left</h3>'+row("L")+'<h3 class="cz" style="margin:4px 0 -4px;color:var(--muted)">Right</h3>'+row("R")+
+      '<label class="f">Notes about them<textarea id="c-notes" placeholder="Favorite shapes, allergies to glue, birthday, anything">'+esc(c.notes||"")+'</textarea></label>'+
+      '<button class="btn" type="submit"'+(S.busy?" disabled":"")+'>'+(S.busy?"Saving…":"Save profile")+'</button></form>'+
+    '<div class="sec card"><h2 class="cz">Orders</h2>'+c.orders.map(function(o){return '<button type="button" class="orow" data-open="'+esc(o["Order ID"])+'" style="padding:12px 0"><span class="tx"><span class="l1"><b>'+esc(o["Order ID"])+' · '+esc(o.Type||"")+'</b><span class="pill">'+esc(o.Status)+'</span></span><small class="muted">'+esc(summary(o))+(num(o.Quote)?' · '+money(num(o.Quote)):'')+'</small></span></button>'}).join("")+'</div>'+
+  '</div></div>';
+}
+
+/* Stock */
+function vStock(){var st=S.stock||[],tips=st.filter(function(x){return /^Tips\s*·/i.test(x.item)}),other=st.filter(function(x){return !/^Tips\s*·/i.test(x.item)});
+  var rowH=function(x,label){var low=x.count<=x.low;
+    return '<div class="drow strow'+(low?' low':'')+'"><span class="tx"><b>'+esc(label)+'</b><small>'+(low?'Low · reorder':'Low at '+x.low)+'</small></span>'+
+      '<span class="stc"><button type="button" class="sb" data-st="'+x.row+'" data-d="-10" aria-label="'+esc(label)+' minus 10">−10</button><button type="button" class="sb" data-st="'+x.row+'" data-d="-1" aria-label="'+esc(label)+' minus 1">−</button>'+
+      '<input type="text" inputmode="numeric" data-stset="'+x.row+'" value="'+x.count+'" aria-label="'+esc(label)+' count">'+
+      '<button type="button" class="sb" data-st="'+x.row+'" data-d="1" aria-label="'+esc(label)+' plus 1">+</button><button type="button" class="sb" data-st="'+x.row+'" data-d="10" aria-label="'+esc(label)+' plus 10">+10</button></span></div>'};
+  return '<section style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;justify-content:space-between;align-items:baseline"><h2 class="bl" style="font-size:30px">Stock</h2><button type="button" class="link" data-stnew style="background:none;border:0;cursor:pointer;font:inherit;font-size:14px">+ Add item</button></div>'+
+  (tips.length?'<h3 class="cz" style="margin:6px 0 -2px;color:var(--muted)">Tips</h3><div class="card list">'+tips.map(function(x){return rowH(x,x.item.replace(/^Tips\s*·\s*/i,""))}).join("")+'</div>':'')+
+  (other.length?'<h3 class="cz" style="margin:6px 0 -2px;color:var(--muted)">Box supplies</h3><div class="card list">'+other.map(function(x){return rowH(x,x.item)}).join("")+'</div>':'')+
+  '<p class="muted" style="margin:0;font-size:13px">One set uses 10 tips. Tap a number to type an exact count. Low items show up in Needs you.</p></section>';
+}
 function vShop(){
   var ds=S.designs||[], live=ds.filter(function(x){return x.show}).length;
   var group=function(c){var l=ds.filter(function(x){return (x.collection||"Other")===c});if(!l.length)return "";
@@ -524,6 +586,11 @@ function vShop(){
   '<section style="display:flex;flex-direction:column;gap:10px"><h2 class="bl" style="font-size:30px">Prices</h2><div class="card list">'+
     (S.priceRows||[]).map(function(r){return '<div class="drow"><span class="tx"><b>'+esc(r.label)+'</b></span><label class="pr">$<input type="text" inputmode="decimal" data-pkey="'+esc(r.key)+'" value="'+(r.price==null?"":r.price)+'" placeholder="TBA" aria-label="'+esc(r.label)+' price"></label></div>'}).join("")+
   '</div><p class="muted" style="margin:0;font-size:13px">These show on your order form and fill in your invoices. Blank shows "Price TBA".</p></section>'+
+  '<section style="display:flex;flex-direction:column;gap:10px"><h2 class="bl" style="font-size:30px">Sizing kit photo</h2><div class="card" style="padding:14px;display:flex;flex-direction:column;gap:10px">'+
+    '<img src="'+esc(S.settings.kit_photo?driveImg(S.settings.kit_photo):"Sizing%20kit%20front.jpg")+'" alt="Sizing kit" onerror="this.style.display=\'none\'" style="width:100%;max-height:220px;object-fit:contain;border-radius:12px;background:var(--obsidian)">'+
+    '<label class="f">Different photo? Drive link <span class="muted" style="font-weight:400">(optional)</span><input id="kitphoto" value="'+esc(S.settings.kit_photo||"")+'" placeholder="Paste a Google Drive share link" autocapitalize="off"></label>'+
+    '<p class="muted" style="margin:0;font-size:13px">Uses your Figma sizing kit (the Sizing kit front.jpg file in your GitHub repo). Paste a Drive link here only to show a different photo, like a real photo of the kit.</p></div></section>'+
+  vStock()+
   '</div>';
 }
 function vSales(){
@@ -563,7 +630,7 @@ function vNav(){
     '<button type="button" data-view="shop"'+on("shop")+'>'+IC.bag(S.view==="shop"?ON:OFF)+'Shop</button>'+
     '<button type="button" class="add" aria-label="Add order" data-addopen>'+IC.plus+'</button>'+
     '<button type="button" data-view="sales"'+on("sales")+'>'+IC.chart(S.view==="sales"?ON:OFF)+'Sales</button>'+
-    (S.sheetUrl?'<a href="'+esc(S.sheetUrl)+'" target="_blank" rel="noopener">'+IC.sheet(OFF)+'Sheet</a>':'<span></span>')+
+    '<button type="button" data-view="clients"'+on("clients")+'>'+IC.people(S.view==="clients"?ON:OFF)+'Clients</button>'+
   '</div></nav>';
 }
 function render(msg){
@@ -572,7 +639,7 @@ function render(msg){
   var y=window.scrollY;
   var focusQ=document.activeElement&&document.activeElement.id==="q", caret=focusQ?document.activeElement.selectionStart:0;
   var sh=document.querySelector(".sheet"), sy=sh?sh.scrollTop:0;
-  app.innerHTML=(S.view==="sales"?vSales():S.view==="shop"?vShop():vHome())+vNav()+(S.open?vOrder(S.open):"")+(S.add?vAdd():"")+(S.dedit?vDesign():"");
+  app.innerHTML=(S.view==="sales"?vSales():S.view==="shop"?vShop():S.view==="clients"?vClients():vHome())+vNav()+(S.cust?vCust():"")+(S.open?vOrder(S.open):"")+(S.add?vAdd():"")+(S.dedit?vDesign():"");
   var sh2=document.querySelector(".sheet");if(sh2&&!S.anim)sh2.scrollTop=sy;S.anim=false;
   document.body.style.overflow=(S.open||S.add)?"hidden":"";
   if(focusQ){var q=document.getElementById("q");q.focus();q.setSelectionRange(caret,caret)}
@@ -581,7 +648,14 @@ function render(msg){
 
 /* ---------------- Events ---------------- */
 function val(id){var e=document.getElementById(id);return e?(e.type==="checkbox"?e.checked:e.value.trim()):""}
+document.addEventListener("input",function(e){var t=e.target;
+  if(t.hasAttribute&&t.hasAttribute("data-csz")&&S.csz){S.csz[t.getAttribute("data-csz")][+t.getAttribute("data-i")]=t.value.trim()}
+  if(t.id==="cq"){S.cq=t.value;var pos=t.selectionStart;render();var q2=document.getElementById("cq");if(q2){q2.focus();try{q2.setSelectionRange(pos,pos)}catch(x){}}}
+});
 document.addEventListener("change",function(e){var t=e.target;if(!S.pw)return;
+  if(t.hasAttribute("data-stset")){var v=parseInt(t.value,10);if(isNaN(v)||v<0){toast("Counts are whole numbers",true);render();return}
+    api("admin_stock",{row:+t.getAttribute("data-stset"),count:v}).then(function(j){S.stock=j.stock;render();toast("Count saved")}).catch(function(er){toast(er.message,true)});return}
+  if(t.id==="kitphoto"){api("admin_setting",{key:"kit_photo",value:t.value.trim()}).then(function(j){S.settings=j.settings;render();toast(t.value.trim()?"Kit photo saved":"Kit photo removed")}).catch(function(er){toast(er.message,true)});return}
   if(t.hasAttribute("data-dshow")||t.hasAttribute("data-dprice")){var row=+(t.getAttribute("data-dshow")||t.getAttribute("data-dprice")),body={row:row};
     if(t.hasAttribute("data-dshow"))body.show=t.checked;else{var v=t.value.trim();if(v!==""&&!isFinite(Number(v.replace(/[$,]/g,"")))){toast("Prices are numbers only",true);return}body.price=v===""?"":Number(v.replace(/[$,]/g,""))}
     api("admin_design",body).then(function(j){S.designs=j.designs;render();toast(body.show!=null?(body.show?"Showing on your order form":"Hidden from your order form"):"Price saved")}).catch(function(er){toast("Couldn't save: "+er.message,true);load(true)});}
@@ -624,7 +698,13 @@ document.addEventListener("click",function(e){
   if(b.hasAttribute("data-open")){S.open=S.orders.filter(function(o){return o["Order ID"]===b.getAttribute("data-open")})[0]||null;S.confirmCancel=false;S.confirmDelete=false;S.inv=S.open?defaultItems(S.open):null;S.anim=true;render();return}
   if(b.hasAttribute("data-invadd")){S.inv.push({d:"",a:""});render();return}
   if(b.hasAttribute("data-invrm")){S.inv.splice(+b.getAttribute("data-invrm"),1);if(!S.inv.length)S.inv.push({d:"",a:""});render();return}
-  if(b.hasAttribute("data-close")){S.open=null;S.add=null;S.dedit=null;render();return}
+  if(b.hasAttribute("data-close")){if(S.open)S.open=null;else if(S.add)S.add=null;else if(S.dedit)S.dedit=null;else{S.cust=null;S.csz=null}render();return}
+  if(b.hasAttribute("data-cust")){S.cust=b.getAttribute("data-cust");S.csz=null;S.anim=true;render();return}
+  if(b.hasAttribute("data-st")){var sr=+b.getAttribute("data-st"),dl=+b.getAttribute("data-d"),it=(S.stock||[]).filter(function(x){return x.row===sr})[0];if(it){it.count=Math.max(0,it.count+dl);render()}
+    api("admin_stock",{row:sr,delta:dl}).then(function(j){S.stock=j.stock;render()}).catch(function(er){toast("Couldn't save: "+er.message,true);load(true)});return}
+  if(b.hasAttribute("data-stnew")){var nm=window.prompt("New stock item (e.g. Tips · Coffin · XL, Charms, Gift boxes)");if(!nm)return;
+    api("admin_stock",{isNew:true,item:nm,count:0,low:5}).then(function(j){S.stock=j.stock;render();toast("Added")}).catch(function(er){toast(er.message,true)});return}
+  if(b.hasAttribute("data-custof")){var ck=b.getAttribute("data-custof");S.open=null;S.cust=ck;S.csz=null;S.anim=true;render();return}
   if(b.hasAttribute("data-dedit")){var dr=+b.getAttribute("data-dedit");S.dedit=Object.assign({},(S.designs||[]).filter(function(x){return x.row===dr})[0]);S.anim=true;render();return}
   if(b.hasAttribute("data-cpick")){dsync();S.dedit.ci=+b.getAttribute("data-cpick");S.anim=false;render();return}
   if(b.hasAttribute("data-ccover")){dsync();var dv=S.dedit,L=links(dv.photos),i=dv.ci||0,cr=(dv.crops||[]).slice();
@@ -661,6 +741,11 @@ document.addEventListener("submit",function(e){
     S.busy=true;render();
     api("admin_add",{order:o}).then(function(j){S.busy=false;S.add=null;S.orders.push(j.order);S.tab=groupOf(j.order);render();toast("Added "+j.order["Order ID"]+" ♡")})
       .catch(function(err){S.busy=false;render();toast(err.message,true)});
+  }
+  if(e.target.id==="custForm"){var cc=clients().filter(function(x){return x.key===S.cust})[0],sz=S.csz,has=sz&&(sz.L.concat(sz.R).some(Boolean));
+    S.busy=true;render();
+    api("admin_customer",{key:cc.key,name:cc.name,email:cc.email,instagram:cc.instagram,phone:cc.phone,sizes:has?"L: "+sz.L.join("-")+" / R: "+sz.R.join("-"):"",notes:val("c-notes")})
+      .then(function(j){S.busy=false;S.customers=j.customers;S.csz=null;render();toast("Profile saved ♡")}).catch(function(er){S.busy=false;render();toast(er.message,true)});
   }
   if(e.target.id==="designForm"){
     var dd=S.dedit,pr=val("d-price").replace(/[$,]/g,"");
