@@ -127,13 +127,15 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 .login .star{width:40px;margin:0 auto -4px;filter:drop-shadow(0 0 10px rgba(205,184,239,.7))}
 .login img.lg{width:220px;margin:0 auto}
 @media (min-width:760px){.wrap{padding-top:28px}}
-.brandbar{display:flex;justify-content:center;padding:4px 0 0}
+.brandbar{display:flex;flex-direction:column;align-items:center;gap:6px;padding:4px 0 0}
+.formlink{font-size:13px;font-weight:600;color:var(--amethyst);text-decoration:underline;text-underline-offset:3px}
 .brandbar img{width:190px;height:auto}
 /* shop */
 .strow .tx{min-width:0}.strow.low .tx small{color:#B3261E;font-weight:600}
 .stc{display:flex;align-items:center;gap:4px;flex-shrink:0}
 .strow .tx b{font-size:14px;white-space:normal}
 .stc .sb{min-width:32px;height:34px;padding:0 5px;border-radius:10px;border:1px solid var(--line);background:#fff;font:600 13px 'Hanken Grotesk',sans-serif;color:var(--obsidian);cursor:pointer}
+.stc .cnt{display:flex;flex-direction:column;align-items:center}.stc .cnt em{font-style:normal;font-size:10px;color:var(--muted);margin-top:1px}
 .stc input{width:48px;min-height:34px;padding:4px;text-align:center;font-family:'Cinzel',serif;font-weight:600;font-size:15px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .sizes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.sizes label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--muted);text-align:center}
@@ -300,7 +302,7 @@ function needs(){
     else if(["Paid","In production","Ready"].indexOf(o.Status)>=0&&n!=null&&n<=3)out.push({o:o,p:n<0?0:3,t:(n<0?"Overdue: ":"Due "+fmtDay(o["Due date"])+": ")+(o.Name||""),s:summary(o),b:nextAction(o)});
   });
   var lows=(S.stock||[]).filter(function(x){return x.count<=x.low});
-  if(lows.length)out.push({o:null,p:4,t:"Low stock: "+lows.slice(0,2).map(function(x){return x.item.replace(/^Tips · /,"")+" ("+x.count+")"}).join(", ")+(lows.length>2?" +"+(lows.length-2)+" more":""),s:"Restock soon",b:"Stock",stock:true});
+  if(lows.length)out.push({o:null,p:4,t:"Low stock: "+lows.slice(0,2).map(function(x){var tip=/^Tips\s*·/i.test(x.item);return tip?x.item.replace(/^Tips\s*·\s*/i,"")+" tips ("+x.count+(x.count===1?" box":" boxes")+")":x.item+" ("+x.count+")"}).join(", ")+(lows.length>2?" +"+(lows.length-2)+" more":""),s:"Restock soon",b:"Stock",stock:true});
   return out.sort(function(a,b){return a.p-b.p}).slice(0,6);
 }
 function vHome(){
@@ -314,7 +316,7 @@ function vHome(){
   var gc={};for(var k in GROUPS)gc[k]=S.orders.filter(function(o){return groupOf(o)===k}).length;
   var now=new Date();
   return '<div class="wrap">'+
-  '<div class="brandbar"><img src="'+ART.wordmark+'" alt="Lacquered Nailz, handmade press-ons"></div>'+
+  '<div class="brandbar"><img src="'+ART.wordmark+'" alt="Lacquered Nailz, handmade press-ons"><a class="formlink" href="./" target="_blank" rel="noopener">View order form ↗</a></div>'+
   '<div class="hero">'+
     '<div><h1 class="bl">Today</h1><p class="sub" style="margin:4px 0 0">'+now.toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"})+' · '+(total?total+(total===1?" thing needs":" things need")+" you":"all caught up ♡")+'</p></div>'+
     '<div class="stats">'+
@@ -558,16 +560,19 @@ function vCust(){var c=clients().filter(function(x){return x.key===S.cust})[0];i
 }
 
 /* Stock */
-function vStock(){var st=S.stock||[],tips=st.filter(function(x){return /^Tips\s*·/i.test(x.item)}),other=st.filter(function(x){return !/^Tips\s*·/i.test(x.item)});
-  var rowH=function(x,label){var low=x.count<=x.low;
-    return '<div class="drow strow'+(low?' low':'')+'"><span class="tx"><b>'+esc(label)+'</b><small>'+(low?'Low · reorder':'Low at '+x.low)+'</small></span>'+
-      '<span class="stc"><button type="button" class="sb" data-st="'+x.row+'" data-d="-10" aria-label="'+esc(label)+' minus 10">−10</button><button type="button" class="sb" data-st="'+x.row+'" data-d="-1" aria-label="'+esc(label)+' minus 1">−</button>'+
-      '<input type="text" inputmode="numeric" data-stset="'+x.row+'" value="'+x.count+'" aria-label="'+esc(label)+' count">'+
-      '<button type="button" class="sb" data-st="'+x.row+'" data-d="1" aria-label="'+esc(label)+' plus 1">+</button><button type="button" class="sb" data-st="'+x.row+'" data-d="10" aria-label="'+esc(label)+' plus 10">+10</button></span></div>'};
+function vStock(){var st=S.stock||[],isTip=function(x){return /^Tips\s*·/i.test(x.item)},tips=st.filter(isTip),other=st.filter(function(x){return !isTip(x)});
+  var rowH=function(x,label,tip){var low=x.count<=x.low, step=tip?[-1,1]:[-10,-1,1,10];
+    var unit=tip?(x.count===1?"box":"boxes"):"";
+    var btn=function(dl){return '<button type="button" class="sb" data-st="'+x.row+'" data-d="'+dl+'" aria-label="'+esc(label)+(dl<0?' minus ':' plus ')+Math.abs(dl)+'">'+(dl<0?(dl===-1?'−':'−'+(-dl)):(dl===1?'+':'+'+dl))+'</button>'};
+    return '<div class="drow strow'+(low?' low':'')+'"><span class="tx"><b>'+esc(label)+'</b><small>'+(tip?(x.count===0?'Out · reorder':low?'Last box · reorder':'Low at '+x.low+(x.low===1?' box':' boxes')):(low?'Low · reorder':'Low at '+x.low))+'</small></span>'+
+      '<span class="stc">'+btn(step[0])+(step.length>2?btn(step[1]):'')+
+      '<span class="cnt"><input type="text" inputmode="numeric" data-stset="'+x.row+'" value="'+x.count+'" aria-label="'+esc(label)+' count'+(tip?' in boxes':'')+'">'+(tip?'<em>'+unit+'</em>':'')+'</span>'+
+      (step.length>2?btn(step[2]):'')+btn(step[step.length-1])+'</span></div>'};
   return '<section style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;justify-content:space-between;align-items:baseline"><h2 class="bl" style="font-size:30px">Stock</h2><button type="button" class="link" data-stnew style="background:none;border:0;cursor:pointer;font:inherit;font-size:14px">+ Add item</button></div>'+
-  (tips.length?'<h3 class="cz" style="margin:6px 0 -2px;color:var(--muted)">Tips</h3><div class="card list">'+tips.map(function(x){return rowH(x,x.item.replace(/^Tips\s*·\s*/i,""))}).join("")+'</div>':'')+
-  (other.length?'<h3 class="cz" style="margin:6px 0 -2px;color:var(--muted)">Box supplies</h3><div class="card list">'+other.map(function(x){return rowH(x,x.item)}).join("")+'</div>':'')+
-  '<p class="muted" style="margin:0;font-size:13px">One set uses 10 tips. Tap a number to type an exact count. Low items show up in Needs you.</p></section>';
+  (tips.length?'<h3 class="cz" style="margin:6px 0 -2px;color:var(--muted)">Tips · boxes</h3><div class="card list">'+tips.map(function(x){return rowH(x,x.item.replace(/^Tips\s*·\s*/i,""),true)}).join("")+'</div>'+
+    '<p class="muted" style="margin:0;font-size:13px">Unopened boxes. When you open a new box, tap −. Down to your last box, it shows in Needs you.</p>':'')+
+  (other.length?'<h3 class="cz" style="margin:6px 0 -2px;color:var(--muted)">Box supplies</h3><div class="card list">'+other.map(function(x){return rowH(x,x.item,false)}).join("")+'</div>':'')+
+  '<p class="muted" style="margin:0;font-size:13px">Tap a number to type an exact count. To add tips in a new shape or length, use + Add item and start the name with "Tips · ".</p></section>';
 }
 function vShop(){
   var ds=S.designs||[], live=ds.filter(function(x){return x.show}).length;
@@ -579,7 +584,7 @@ function vShop(){
         '<label class="sw" title="Show on the order form"><input type="checkbox" data-dshow="'+x.row+'"'+(x.show?' checked':'')+' aria-label="Show '+esc(x.name)+' on the order form"><span></span></label></div>'}).join("")+'</div>'};
   var others=ds.filter(function(x){return COLS.indexOf(x.collection)<0}).length?group("Other"):"";
   return '<div class="wrap">'+
-  '<div><h1 class="bl" style="font-size:40px">Shop</h1><p class="muted" style="margin:4px 0 0;font-size:14px">'+(ds.length?live+' of '+ds.length+' sets showing on your order form':'No sets yet')+'</p></div>'+
+  '<div><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h1 class="bl" style="font-size:40px">Shop</h1><a class="btn alt small" href="./" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">View order form ↗</a></div><p class="muted" style="margin:4px 0 0;font-size:14px">'+(ds.length?live+' of '+ds.length+' sets showing on your order form':'No sets yet')+'</p></div>'+
   '<section style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;justify-content:space-between;align-items:baseline"><h2 class="bl" style="font-size:30px">Your sets</h2><button type="button" class="link" data-dnew style="background:none;border:0;cursor:pointer;font:inherit;font-size:14px">+ Add a set</button></div>'+
     (ds.length?COLS.map(group).join("")+others:'<div class="card empty">Add your first set in the Designs tab of your Sheet, then tap Refresh on Home.</div>')+
     '<p class="muted" style="margin:0;font-size:13px">Tap a set to edit it. Switch a set off to hide it (sold out, retired). A blank price uses the collection price below.</p></section>'+
