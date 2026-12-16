@@ -135,6 +135,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 .stc{display:flex;align-items:center;gap:4px;flex-shrink:0}
 .strow .tx b{font-size:14px;white-space:normal}
 .stc .sb{min-width:32px;height:34px;padding:0 5px;border-radius:10px;border:1px solid var(--line);background:#fff;font:600 13px 'Hanken Grotesk',sans-serif;color:var(--obsidian);cursor:pointer}
+.lowbtn{background:none;border:0;padding:0;text-align:left;font:inherit;font-size:12px;color:var(--muted);cursor:pointer}.lowbtn u{color:var(--amethyst)}.strow.low .lowbtn{color:#B3261E;font-weight:600}
 .stc .cnt{display:flex;flex-direction:column;align-items:center}.stc .cnt em{font-style:normal;font-size:10px;color:var(--muted);margin-top:1px}
 .stc input{width:48px;min-height:34px;padding:4px;text-align:center;font-family:'Cinzel',serif;font-weight:600;font-size:15px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
@@ -564,13 +565,13 @@ function vStock(){var st=S.stock||[],isTip=function(x){return /^Tips\s*·/i.test
   var rowH=function(x,label,tip){var low=x.count<=x.low, step=tip?[-1,1]:[-10,-1,1,10];
     var unit=tip?(x.count===1?"box":"boxes"):"";
     var btn=function(dl){return '<button type="button" class="sb" data-st="'+x.row+'" data-d="'+dl+'" aria-label="'+esc(label)+(dl<0?' minus ':' plus ')+Math.abs(dl)+'">'+(dl<0?(dl===-1?'−':'−'+(-dl)):(dl===1?'+':'+'+dl))+'</button>'};
-    return '<div class="drow strow'+(low?' low':'')+'"><span class="tx"><b>'+esc(label)+'</b><small>'+(tip?(x.count===0?'Out · reorder':low?'Last box · reorder':'Low at '+x.low+(x.low===1?' box':' boxes')):(low?'Low · reorder':'Low at '+x.low))+'</small></span>'+
+    return '<div class="drow strow'+(low?' low':'')+'"><span class="tx"><b>'+esc(label)+'</b><button type="button" class="lowbtn" data-stlow="'+x.row+'" aria-label="Change when '+esc(label)+' counts as low">'+(tip?(x.count===0?'Out · reorder':low?'Low · reorder':(x.low?'Alert at '+x.low+(x.low===1?' box':' boxes'):'Alert when out')):(low?'Low · reorder':'Alert at '+x.low))+' <u>edit</u></button></span>'+
       '<span class="stc">'+btn(step[0])+(step.length>2?btn(step[1]):'')+
       '<span class="cnt"><input type="text" inputmode="numeric" data-stset="'+x.row+'" value="'+x.count+'" aria-label="'+esc(label)+' count'+(tip?' in boxes':'')+'">'+(tip?'<em>'+unit+'</em>':'')+'</span>'+
       (step.length>2?btn(step[2]):'')+btn(step[step.length-1])+'</span></div>'};
   return '<section style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;justify-content:space-between;align-items:baseline"><h2 class="bl" style="font-size:30px">Stock</h2><button type="button" class="link" data-stnew style="background:none;border:0;cursor:pointer;font:inherit;font-size:14px">+ Add item</button></div>'+
   (tips.length?'<h3 class="cz" style="margin:6px 0 -2px;color:var(--muted)">Tips · boxes</h3><div class="card list">'+tips.map(function(x){return rowH(x,x.item.replace(/^Tips\s*·\s*/i,""),true)}).join("")+'</div>'+
-    '<p class="muted" style="margin:0;font-size:13px">Unopened boxes. When you open a new box, tap −. Down to your last box, it shows in Needs you.</p>':'')+
+    '<p class="muted" style="margin:0;font-size:13px">Unopened boxes. When you open a new box, tap −. Tips only alert you when they run out; tap <u>edit</u> on any row to change that.</p>':'')+
   (other.length?'<h3 class="cz" style="margin:6px 0 -2px;color:var(--muted)">Box supplies</h3><div class="card list">'+other.map(function(x){return rowH(x,x.item,false)}).join("")+'</div>':'')+
   '<p class="muted" style="margin:0;font-size:13px">Tap a number to type an exact count. To add tips in a new shape or length, use + Add item and start the name with "Tips · ".</p></section>';
 }
@@ -707,6 +708,10 @@ document.addEventListener("click",function(e){
   if(b.hasAttribute("data-cust")){S.cust=b.getAttribute("data-cust");S.csz=null;S.anim=true;render();return}
   if(b.hasAttribute("data-st")){var sr=+b.getAttribute("data-st"),dl=+b.getAttribute("data-d"),it=(S.stock||[]).filter(function(x){return x.row===sr})[0];if(it){it.count=Math.max(0,it.count+dl);render()}
     api("admin_stock",{row:sr,delta:dl}).then(function(j){S.stock=j.stock;render()}).catch(function(er){toast("Couldn't save: "+er.message,true);load(true)});return}
+  if(b.hasAttribute("data-stlow")){var lr=+b.getAttribute("data-stlow"),li=(S.stock||[]).filter(function(x){return x.row===lr})[0];if(!li)return;
+    var tipL=/^Tips\s*·/i.test(li.item),ans=window.prompt("Alert me when "+li.item.replace(/^Tips\s*·\s*/i,"")+(tipL?" tips":"")+" is at or below this many"+(tipL?" boxes":"")+" (0 = only when out):",String(li.low));
+    if(ans==null)return;var nv=parseInt(ans,10);if(isNaN(nv)||nv<0){toast("Use a whole number",true);return}li.low=nv;render();
+    api("admin_stock",{row:lr,low:nv}).then(function(j){S.stock=j.stock;render();toast("Alert updated")}).catch(function(er){toast(er.message,true);load(true)});return}
   if(b.hasAttribute("data-stnew")){var nm=window.prompt("New stock item (e.g. Tips · Coffin · XL, Charms, Gift boxes)");if(!nm)return;
     api("admin_stock",{isNew:true,item:nm,count:0,low:5}).then(function(j){S.stock=j.stock;render();toast("Added")}).catch(function(er){toast(er.message,true)});return}
   if(b.hasAttribute("data-custof")){var ck=b.getAttribute("data-custof");S.open=null;S.cust=ck;S.csz=null;S.anim=true;render();return}

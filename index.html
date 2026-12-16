@@ -262,6 +262,7 @@ input[type=url]{width:100%;min-height:48px;padding:12px 14px;border-radius:12px;
   body[data-step="type"] .wrap{max-width:820px}
   body[data-step="type"] .kitpic{max-width:520px;align-self:center;width:100%}
 }
+.empty.soon{display:flex;align-items:center;justify-content:center;gap:10px}.empty.soon img{width:16px;height:auto}
 </style>
 </head>
 <body>
@@ -480,13 +481,13 @@ V.details = function(){
     (DESIGNS.length?'<div class="tabs">':'<div class="tabs" hidden>')+[["all","All sets"]].concat(COLLECTIONS.map(function(x){return [x.k,x.t]})).map(function(x){
       return '<button type="button" class="chip" data-filter="'+x[0]+'" aria-pressed="'+(f===x[0])+'">'+esc(x[1])+'</button>'}).join("")+'</div>'+
     (c?'<div class="colbanner'+(bimg?' hasimg':'')+'">'+(bimg?'<img src="'+esc(bimg)+'" alt=""'+cropStyle(bd.crop,true)+'>':'')+'<div><span class="eb">Collection</span><h1>'+esc(c.t)+'</h1><p>'+esc(c.d)+'</p></div></div>':'')+
-    (list.length?'<div class="grid">'+list.map(prodCard).join("")+'</div>':
-      (DESIGNS.length?'<div class="empty">New '+(c?esc(c.t)+' ':'')+'sets are dropping soon ♡</div>':''))+
-    '<div class="reqbox"><h2>'+(DESIGNS.length?'Saw a set somewhere else?':'Which set would you like?')+'</h2>'+
+    (list.length?'<div class="grid">'+list.map(prodCard).join("")+'</div>':'')+
+    (DESIGNS.length?'<div class="empty soon"><img src="'+ART.sparkleDark+'" alt="">'+(list.length?'More ':'New ')+(c?esc(c.t)+' ':'')+'sets dropping soon ♡</div>':'')+
+    (DESIGNS.length?'':'<div class="reqbox"><h2>Which set would you like?</h2>'+
     '<p class="hint">Paste a link to the post or add a screenshot, and I\'ll find it for you.</p>'+
     field("links","Link to the post",S.links,"url",'placeholder="https://www.instagram.com/p/…" inputmode="url" autocomplete="off" autocapitalize="off"',true)+
     uploader("shots",S.shots,MAX_SHOTS,"Add a screenshot")+
-    field("design","Anything to add?",S.design,"text",'placeholder="e.g. the black cross set from Oct 12" autocomplete="off"',true)+'</div>'+
+    field("design","Anything to add?",S.design,"text",'placeholder="e.g. the black cross set from Oct 12" autocomplete="off"',true)+'</div>')+
     '';
   }
   return '<div class="intro"><h1>Tell me your vision</h1><p class="lead">Pick the tier closest to your idea. I\'ll send a final quote after I review it.</p></div>'+
@@ -630,7 +631,7 @@ function okEmail(v){return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)}
 function validate(){
   var c=cur();
   if(c==="type"&&!S.type)return "Pick what you're ordering.";
-  if(c==="details"&&S.type==="premade"){if(!S.bag.length&&!S.design.trim()&&!S.links.trim()&&!S.shots.length)return DESIGNS.length?"Add a set to your bag, or show me the one you want.":"Paste a link, add a screenshot or describe the set you want.";}
+  if(c==="details"&&S.type==="premade"){if(!S.bag.length&&!S.design.trim()&&!S.links.trim()&&!S.shots.length)return DESIGNS.length?"Add a set to your bag to continue.":"Paste a link, add a screenshot or describe the set you want.";}
   if(c==="details"&&S.type==="custom"){if(!S.tier)return "Pick the tier closest to your idea.";if(!S.notes.trim()&&!S.inspo.length)return "Add an inspo photo or describe your design.";}
   if(c==="fit"&&S.type==="premade"&&S.bag.length){if(S.bag.some(function(x){return !x.shape||!x.length}))return "Pick a shape and length for each set.";}
   else if(c==="fit"||c==="kitfit"){if(!S.shape)return "Pick a shape.";if(!S.length)return "Pick a length.";}
