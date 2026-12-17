@@ -131,6 +131,10 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 .formlink{font-size:13px;font-weight:600;color:var(--amethyst);text-decoration:underline;text-underline-offset:3px}
 .brandbar img{width:190px;height:auto}
 /* shop */
+.sentpill{font-size:11px;font-weight:700;letter-spacing:.04em;padding:4px 9px;border-radius:999px;white-space:nowrap}
+.sentpill.no{background:#FDEDEC;color:#B3261E}.sentpill.yes{background:#E6F4EA;color:#1E6B34}
+.setrow{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:14px;background:var(--porcelain);border:1px solid var(--line)}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.row3>*{min-width:0}
 .strow .tx{min-width:0}.strow.low .tx small{color:#B3261E;font-weight:600}
 .stc{display:flex;align-items:center;gap:4px;flex-shrink:0}
 .strow .tx b{font-size:14px;white-space:normal}
@@ -299,6 +303,7 @@ function needs(){
       return;
     }
     if(o.Status==="New")out.push({o:o,p:1,t:"Invoice "+(o.Name||"order"),s:summary(o),b:"Invoice"});
+    else if((o.Status==="Quoted"||o.Status==="Invoiced")&&unsent(o))out.push({o:o,p:1,t:"Send "+fn+"'s invoice",s:"Not sent yet · "+money(amount(o)),b:"Send"});
     else if(o.Status==="Quoted"||o.Status==="Invoiced")out.push({o:o,p:2,t:"Did "+(String(o.Name||"they").split(" ")[0])+" pay?",s:(o.Source&&o.Source!=="Order form"?o.Source+" · ":"")+"invoiced "+money(amount(o)),b:"Mark paid"});
     else if(["Paid","In production","Ready"].indexOf(o.Status)>=0&&n!=null&&n<=3)out.push({o:o,p:n<0?0:3,t:(n<0?"Overdue: ":"Due "+fmtDay(o["Due date"])+": ")+(o.Name||""),s:summary(o),b:nextAction(o)});
   });
@@ -366,9 +371,15 @@ function dmText(o,items){var tot=invTotal(items),first=String(o.Name||"").split(
   return "Hi "+first+"! Here's your Lacquered Nailz invoice for "+o["Order ID"]+" ♡\n\n"+items.map(function(x){return "• "+x.d+" — "+money(num(x.a))}).join("\n")+
     "\nTotal: "+money(tot)+"\n\n"+payLinks(tot,o["Order ID"]).map(function(l){return l.n+": "+l.u}).join("\n")+
     "\n\nPlease put "+o["Order ID"]+" in the payment note. Your order starts as soon as it's paid ♡"}
+var LOG_START=new Date(2026,11,17);
+function unsent(o){if(invSent(o).length)return false;var sd=d(o.Submitted);return !sd||sd>=LOG_START||o.Status==="Quoted"}
+function sentLog(o){return String(o["Emails sent"]||"").split("\n").map(function(x){return x.trim()}).filter(Boolean)}
+function invSent(o){return sentLog(o).filter(function(x){return /^(invoice|quote)/i.test(x)})}
+function sentLine(x){var p=x.split(" · ");return (p[0]==="invoice"?"Invoice":p[0]==="quote"?"Quote":p[0].charAt(0).toUpperCase()+p[0].slice(1))+(p[1]==="DM"?" sent by DM":" emailed")+(p[2]?" · "+p[2]:"")}
 function invEditor(o){
   var items=S.inv, tot=invTotal(items), hasEmail=/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(o.Email||"")), ready=S.settings.venmo||S.settings.paypal;
-  return '<div class="sec card"><h2 class="cz">Invoice</h2>'+
+  var prevSent=invSent(o);
+  return '<div class="sec card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 class="cz">Invoice</h2><span class="sentpill no">'+(prevSent.length?'Edited · not re-sent':'Not sent yet')+'</span></div>'+
     items.map(function(x,i){return '<div style="display:grid;grid-template-columns:1fr 92px 36px;gap:8px;align-items:center">'+
       '<input aria-label="Item" data-inv="'+i+'" data-k="d" value="'+esc(x.d)+'" placeholder="Item">'+
       '<input aria-label="Price" data-inv="'+i+'" data-k="a" inputmode="decimal" value="'+esc(x.a)+'" placeholder="$">'+
@@ -378,11 +389,13 @@ function invEditor(o){
     '<label class="f">Due date <span class="muted" style="font-weight:400">(optional, set automatically when paid)</span><input id="f-due" type="date" value="'+esc(isoDay(o["Due date"]))+'"></label>'+
     (ready?'':'<p class="note">Add your Venmo username in the <b>Settings</b> tab of your Sheet so invoices say how to pay.</p>')+
     (hasEmail?'<button class="btn" type="button" data-do="invoice">Email invoice to '+esc(String(o.Name||"").split(" ")[0])+'</button>':'<p class="note">No email on this order. Save it, then copy the message below into their DMs.</p><button class="btn" type="button" data-do="invoicesave">Save invoice</button>')+
-    '<button class="btn alt" type="button" data-do="copydm">Copy invoice for DMs</button>'+
+    (S.dmCopied===o["Order ID"]?'<div class="note" style="display:flex;flex-direction:column;gap:8px">Copied. After you paste it in their DMs, tap below so you know it went out.<button class="btn" type="button" data-do="dmsent">I sent it in their DMs</button></div>':
+    '<button class="btn alt" type="button" data-do="copydm">Copy invoice for DMs</button>')+
     '<button class="link" type="button" data-do="paidnow" style="align-self:center">They already paid</button></div>';
 }
 
 /* Order detail */
+function first0(o){return String(o.Name||"them").split(" ")[0]}
 function kv(k,v){return v===""||v==null?"":'<div class="kv"><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>'}
 function vOrder(o){
   var st=o.Status, hasEmail=/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(o.Email||"")), act="";
@@ -396,7 +409,10 @@ function vOrder(o){
     '<div class="sec card"><h2 class="cz">Paid ♡ · ship the kit</h2><label class="f">Tracking number <span class="muted" style="font-weight:400">(optional)</span><input id="f-track" value="'+esc(o["Tracking #"]||"")+'" autocapitalize="characters"></label>'+noMail+
     '<button class="btn" type="button" data-do="shipped">'+(hasEmail?"Mark shipped & email them":"Mark shipped")+'</button></div>';
   else if(st==="New")act=invEditor(o);
-  else if(st==="Quoted"||st==="Invoiced")act='<div class="sec card"><h2 class="cz">Waiting on payment</h2>'+
+  else if(st==="Quoted"||st==="Invoiced")act='<div class="sec card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 class="cz">Waiting on payment</h2>'+(invSent(o).length?'<span class="sentpill yes">✓ Sent</span>':unsent(o)?'<span class="sentpill no">Not sent yet</span>':'')+'</div>'+
+    (invSent(o).length||!unsent(o)?'<p class="muted" style="margin:0;font-size:13px">'+invSent(o).map(function(x){return esc(sentLine(x))}).join("<br>")+'</p>':
+      '<div class="note" style="display:flex;flex-direction:column;gap:8px"><span>This invoice hasn\'t been sent to '+esc(first0(o))+' yet.</span>'+(hasEmail?'<button class="btn" type="button" data-do="resend">Email invoice now</button>':'')+
+      (S.dmCopied===o["Order ID"]?'<button class="btn'+(hasEmail?' alt':'')+'" type="button" data-do="dmsent">I sent it in their DMs</button>':'<button class="btn alt" type="button" data-do="copydm">Copy for DMs</button>')+'</div>')+
     '<p style="margin:0;font-size:15px">Invoiced <b>'+money(amount(o))+'</b>. Check Venmo for a payment with <b>'+esc(o["Order ID"])+'</b> in the note.</p>'+noMail+
     '<button class="btn" type="button" data-do="paid">'+(hasEmail?"Mark paid & email them":"Mark paid")+'</button>'+
     (hasEmail?'<button class="btn alt" type="button" data-do="paidquiet">Mark paid, no email</button>':'')+
@@ -448,29 +464,46 @@ function vOrder(o){
 function linkify(s){return esc(s).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>')}
 
 /* Add order */
+function addSync(){var a=S.add;if(!a)return;[["source","a-source"],["name","a-name"],["instagram","a-ig"],["email","a-email"],["phone","a-phone"],["type","a-type"],["sizes","a-sizes"],["notes","a-notes"],["delivery","a-delivery"],["address","a-address"],["due","a-due"]].forEach(function(k){var el=document.getElementById(k[1]);if(el)a[k[0]]=el.value});
+  var pd=document.getElementById("a-paid");if(pd)a.paid=pd.checked;}
+function addItems(a){var it=(a.sets||[]).filter(function(x){return x.d||num(x.a)}).map(function(x){return {d:x.d+(x.shape||x.length?" ("+[x.shape,x.length].filter(Boolean).join(", ")+")":""),a:num(x.a)}});
+  if(a.delivery==="Ship"&&it.length)it.push({d:"Shipping",a:num(a.ship!=null?a.ship:S.prices.shipping)});return it}
 function vAdd(){
-  var a=S.add;
-  var sel=function(id,list,val){return '<select id="'+id+'">'+list.map(function(x){return '<option'+(x===val?" selected":"")+' value="'+esc(x)+'">'+esc(x||"—")+'</option>'}).join("")+'</select>'};
+  var a=S.add; if(!a.sets)a.sets=[{d:"",shape:"",length:"",a:""}];
+  var sel=function(id,list,val,extra){return '<select id="'+id+'"'+(extra||"")+'>'+list.map(function(x){return '<option'+(x===val?" selected":"")+' value="'+esc(x)+'">'+esc(x||"—")+'</option>'}).join("")+'</select>'};
+  var q=(a.cq||"").trim().toLowerCase(), matches=q?clients().filter(function(c){return [c.name,c.email,c.instagram].join(" ").toLowerCase().indexOf(q)>=0}).slice(0,5):[];
+  var tot=addItems(a).reduce(function(t,x){return t+x.a},0);
   return '<div class="sheet'+(S.anim?' anim':'')+'" role="dialog" aria-label="Add order"><form class="wrap" id="addForm">'+
     '<div class="top"><button class="iconbtn" type="button" aria-label="Close" data-close>'+IC.back+'</button><span></span></div>'+
-    '<h1 class="bl" style="font-size:36px">Add an order</h1><p class="muted" style="margin:-8px 0 0;font-size:14px">For Etsy, Instagram DM or in-person orders. No email is sent.</p>'+
+    '<h1 class="bl" style="font-size:36px">Add an order</h1><p class="muted" style="margin:-8px 0 0;font-size:14px">For Etsy, Instagram DM or in-person orders. Nothing is emailed until you choose to.</p>'+
+    '<div class="sec card"><h2 class="cz">Repeat customer?</h2>'+
+      (a.from?'<p class="note" style="margin:0">Filled in from <b>'+esc(a.from)+'</b>\'s profile'+(a.sizes?', sizes included':'')+'. <button type="button" class="link" data-aclear style="background:none;border:0;padding:0;font:inherit;cursor:pointer">Clear</button></p>':
+      '<label class="f"><span class="sr">Find a customer</span><input id="a-cq" type="search" placeholder="Search name, email or @handle" autocomplete="off" value="'+esc(a.cq||"")+'"></label>'+
+      (matches.length?'<div class="list">'+matches.map(function(c){return '<button type="button" class="orow" data-afill="'+esc(c.key)+'" style="padding:10px 0"><span class="tx"><span class="l1"><b>'+esc(c.name||c.email)+'</b><span class="muted" style="font-size:12px">'+c.orders.length+(c.orders.length===1?' order':' orders')+'</span></span><small class="muted">'+esc([c.instagram,c.email,c.sizes?'sizes saved':''].filter(Boolean).join(' · '))+'</small></span></button>'}).join("")+'</div>':(q?'<p class="muted" style="margin:0;font-size:13px">No match. Fill in their info below.</p>':'')))+
+    '</div>'+
     '<div class="sec card">'+
       '<label class="f">Where it came from'+sel("a-source",["Instagram DM","Etsy","In person","Other"],a.source)+'</label>'+
       '<label class="f">Name<input id="a-name" required value="'+esc(a.name||"")+'"></label>'+
       '<div class="row2"><label class="f">Instagram<input id="a-ig" placeholder="@handle" autocapitalize="off" value="'+esc(a.instagram||"")+'"></label>'+
-      '<label class="f">Email<input id="a-email" type="email" value="'+esc(a.email||"")+'"></label></div></div>'+
-    '<div class="sec card">'+
+      '<label class="f">Email<input id="a-email" type="email" value="'+esc(a.email||"")+'"></label></div>'+
+      '<label class="f">Phone <span class="muted" style="font-weight:400">(optional)</span><input id="a-phone" type="tel" value="'+esc(a.phone||"")+'"></label></div>'+
+    '<div class="sec card"><h2 class="cz">Sets</h2>'+
       '<label class="f">Type'+sel("a-type",TYPES,a.type||"Custom")+'</label>'+
-      '<label class="f">What they ordered<input id="a-design" placeholder="Set name or short description" value="'+esc(a.design||"")+'"></label>'+
-      '<div class="row2"><label class="f">Shape'+sel("a-shape",SHAPES,a.shape||"")+'</label><label class="f">Length'+sel("a-length",LENGTHS,a.length||"")+'</label></div>'+
+      a.sets.map(function(x,i){return '<div class="setrow"><div style="display:flex;justify-content:space-between;align-items:center"><b class="cz" style="color:var(--muted)">Set '+(i+1)+'</b>'+(a.sets.length>1?'<button type="button" class="link" data-arm="'+i+'" style="background:none;border:0;padding:0;font:inherit;font-size:13px;cursor:pointer">Remove</button>':'')+'</div>'+
+        '<label class="f"><span class="sr">What they ordered</span><input data-aset="'+i+'" data-k="d" placeholder="Set name or short description" value="'+esc(x.d)+'"></label>'+
+        '<div class="row3"><label class="f">Shape'+sel("as-"+i+"-shape",SHAPES,x.shape,' data-aset="'+i+'" data-k="shape"')+'</label><label class="f">Length'+sel("as-"+i+"-length",LENGTHS,x.length,' data-aset="'+i+'" data-k="length"')+'</label>'+
+        '<label class="f">Price ($)<input data-aset="'+i+'" data-k="a" inputmode="decimal" value="'+esc(x.a)+'"></label></div></div>'}).join("")+
+      '<button type="button" class="link" data-aadd style="align-self:flex-start;background:none;border:0;padding:0;font:inherit;font-size:14px;cursor:pointer">+ Add another set</button>'+
       '<label class="f">Sizes<input id="a-sizes" placeholder="L: 3-6-5-7-9 / R: 3-6-5-7-9" value="'+esc(a.sizes||"")+'"></label>'+
       '<label class="f">Notes<textarea id="a-notes">'+esc(a.notes||"")+'</textarea></label></div>'+
     '<div class="sec card">'+
-      '<div class="row2"><label class="f">Delivery'+sel("a-delivery",["Ship","Pickup"],a.delivery||"Ship")+'</label><label class="f">Total ($)<input id="a-quote" inputmode="decimal" value="'+esc(a.quote||"")+'"></label></div>'+
-      '<label class="f">Address<textarea id="a-address" style="min-height:70px" placeholder="If shipping">'+esc(a.address||"")+'</textarea></label>'+
-      '<label class="toggle" style="display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:15px"><span>Already paid</span><input id="a-paid" type="checkbox" style="width:22px;min-height:22px;accent-color:#151218"></label>'+
-      '<label class="f">Due date <span class="muted" style="font-weight:400">(optional)</span><input id="a-due" type="date"></label></div>'+
+      '<label class="f">Delivery'+sel("a-delivery",["Ship","Pickup"],a.delivery||"Ship")+'</label>'+
+      ((a.delivery||"Ship")==="Ship"?'<label class="f">Address<textarea id="a-address" style="min-height:70px">'+esc(a.address||"")+'</textarea></label>':'')+
+      '<div style="display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding-top:10px"><span class="cz">Total'+((a.delivery||"Ship")==="Ship"&&S.prices.shipping!=null?' <span class="muted" style="font-family:Hanken Grotesk,sans-serif;letter-spacing:0;text-transform:none;font-size:12px">incl. '+money(S.prices.shipping)+' shipping</span>':'')+'</span><b style="font-family:Cinzel,serif;font-weight:600;font-size:24px" id="a-total">'+money(tot)+'</b></div>'+
+      '<label class="toggle" style="display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:15px"><span>Already paid</span><input id="a-paid" type="checkbox" style="width:22px;min-height:22px;accent-color:var(--obsidian)"'+(a.paid?" checked":"")+'></label>'+
+      '<label class="f">Due date <span class="muted" style="font-weight:400">(optional)</span><input id="a-due" type="date" value="'+esc(a.due||"")+'"></label></div>'+
     '<button class="btn" type="submit"'+(S.busy?" disabled":"")+'>'+(S.busy?"Saving…":"Add order")+'</button>'+
+    '<p class="muted" style="margin:-4px 0 0;font-size:13px;text-align:center">Next you\'ll see the invoice, with buttons to email it or copy it for DMs.</p>'+
   '</form></div>';
 }
 
@@ -656,9 +689,13 @@ function render(msg){
 function val(id){var e=document.getElementById(id);return e?(e.type==="checkbox"?e.checked:e.value.trim()):""}
 document.addEventListener("input",function(e){var t=e.target;
   if(t.hasAttribute&&t.hasAttribute("data-csz")&&S.csz){S.csz[t.getAttribute("data-csz")][+t.getAttribute("data-i")]=t.value.trim()}
+  if(t.hasAttribute&&t.hasAttribute("data-aset")&&S.add){S.add.sets[+t.getAttribute("data-aset")][t.getAttribute("data-k")]=t.value;var at=document.getElementById("a-total");if(at){addSync();at.textContent=money(addItems(S.add).reduce(function(x,y){return x+y.a},0))}}
+  if(t.id==="a-cq"&&S.add){addSync();S.add.cq=t.value;var p2=t.selectionStart;S.anim=false;render();var q3=document.getElementById("a-cq");if(q3){q3.focus();try{q3.setSelectionRange(p2,p2)}catch(x){}}}
   if(t.id==="cq"){S.cq=t.value;var pos=t.selectionStart;render();var q2=document.getElementById("cq");if(q2){q2.focus();try{q2.setSelectionRange(pos,pos)}catch(x){}}}
 });
 document.addEventListener("change",function(e){var t=e.target;if(!S.pw)return;
+  if(S.add&&t.id==="a-delivery"){addSync();S.anim=false;render();return}
+  if(S.add&&t.hasAttribute("data-aset")){S.add.sets[+t.getAttribute("data-aset")][t.getAttribute("data-k")]=t.value}
   if(t.hasAttribute("data-stset")){var v=parseInt(t.value,10);if(isNaN(v)||v<0){toast("Counts are whole numbers",true);render();return}
     api("admin_stock",{row:+t.getAttribute("data-stset"),count:v}).then(function(j){S.stock=j.stock;render();toast("Count saved")}).catch(function(er){toast(er.message,true)});return}
   if(t.id==="kitphoto"){api("admin_setting",{key:"kit_photo",value:t.value.trim()}).then(function(j){S.settings=j.settings;render();toast(t.value.trim()?"Kit photo saved":"Kit photo removed")}).catch(function(er){toast(er.message,true)});return}
@@ -680,7 +717,10 @@ function act(kind){
   if(kind==="resend")return run(api("admin_email",{id:id,kind:"invoice",set:{}}),mailed);
   if(kind==="editinv"){var o3=S.open;S.inv=defaultItems(o3);S.open=Object.assign({},o3,{Status:"New"});S.editingInv=o3.Status;render();return}
   if(kind==="copydm"){var its=(o.Status==="New"?S.inv:defaultItems(o)).filter(function(x){return x.d||num(x.a)});
-    var txt=dmText(o,its);(navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(function(){toast("Copied, paste it in their DMs ♡")}).catch(function(){window.prompt("Copy this message:",txt)});return}
+    var txt=dmText(o,its);S.dmCopied=id;render();(navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(function(){toast("Copied, paste it in their DMs ♡")}).catch(function(){window.prompt("Copy this message:",txt)});return}
+  if(kind==="dmsent"){var logset=null;if(o.Status==="New"){var its2=S.inv.filter(function(x){return x.d||num(x.a)}),t3=invTotal(its2);if(!its2.length||!t3){toast("Add at least one item with a price",true);return}
+      logset={Status:"Invoiced",Quote:String(t3),"Invoice items":JSON.stringify(its2.map(function(x){return {d:x.d,a:num(x.a)}})),"Due date":val("f-due")}}
+    S.dmCopied=null;return run(api("admin_log",{id:id,entry:"invoice · DM",set:logset}),"Marked as sent ♡")}
   if(kind==="quote"){var q=val("f-quote");if(!num(q)){toast("Add the total first",true);return}
     return run(api("admin_email",{id:id,kind:"quote",set:{Status:"Quoted",Quote:q,"Invoice link":val("f-inv"),"Due date":val("f-due")}}),mailed)}
   if(kind==="paidnow"){var t2=S.inv?invTotal(S.inv):0;var set2={Status:"Paid","Due date":val("f-due")};if(t2){set2.Quote=String(t2);set2["Invoice items"]=JSON.stringify(S.inv.map(function(x){return {d:x.d,a:num(x.a)}}))}
@@ -705,6 +745,13 @@ document.addEventListener("click",function(e){
   if(b.hasAttribute("data-invadd")){S.inv.push({d:"",a:""});render();return}
   if(b.hasAttribute("data-invrm")){S.inv.splice(+b.getAttribute("data-invrm"),1);if(!S.inv.length)S.inv.push({d:"",a:""});render();return}
   if(b.hasAttribute("data-close")){if(S.open)S.open=null;else if(S.add)S.add=null;else if(S.dedit)S.dedit=null;else{S.cust=null;S.csz=null}render();return}
+  if(b.hasAttribute("data-afill")){addSync();var fc=clients().filter(function(x){return x.key===b.getAttribute("data-afill")})[0];if(fc){var A=S.add;
+      A.name=fc.name||A.name;A.email=fc.email||"";A.instagram=fc.instagram||"";A.phone=fc.phone||"";A.sizes=fc.sizes||"";A.from=fc.name||fc.email;A.cq="";
+      var lo=fc.orders[0];if(lo){A.address=lo.Address||"";A.delivery=lo.Delivery==="Pickup"?"Pickup":"Ship";if(A.sets.length===1&&!A.sets[0].d){A.sets[0].shape=lo.Shape||"";A.sets[0].length=lo.Length||""}}}
+    render();return}
+  if(b.hasAttribute("data-aclear")){addSync();var A2=S.add;["name","email","instagram","phone","sizes","address","from","cq"].forEach(function(k){A2[k]=""});render();return}
+  if(b.hasAttribute("data-aadd")){addSync();var ls=S.add.sets[S.add.sets.length-1]||{};S.add.sets.push({d:"",shape:ls.shape||"",length:ls.length||"",a:""});S.anim=false;render();return}
+  if(b.hasAttribute("data-arm")){addSync();S.add.sets.splice(+b.getAttribute("data-arm"),1);S.anim=false;render();return}
   if(b.hasAttribute("data-cust")){S.cust=b.getAttribute("data-cust");S.csz=null;S.anim=true;render();return}
   if(b.hasAttribute("data-st")){var sr=+b.getAttribute("data-st"),dl=+b.getAttribute("data-d"),it=(S.stock||[]).filter(function(x){return x.row===sr})[0];if(it){it.count=Math.max(0,it.count+dl);render()}
     api("admin_stock",{row:sr,delta:dl}).then(function(j){S.stock=j.stock;render()}).catch(function(er){toast("Couldn't save: "+er.message,true);load(true)});return}
@@ -724,7 +771,7 @@ document.addEventListener("click",function(e){
   if(b.hasAttribute("data-tab")){S.tab=b.getAttribute("data-tab");S.q="";render();
     if(b.classList.contains("stat")){var l=document.querySelector(".list");if(l)l.scrollIntoView({behavior:"smooth",block:"center"})}return}
   if(b.hasAttribute("data-view")){S.view=b.getAttribute("data-view");render();window.scrollTo(0,0);return}
-  if(b.hasAttribute("data-addopen")){S.add={};S.anim=true;render();return}
+  if(b.hasAttribute("data-addopen")){S.add={delivery:"Ship",source:"Instagram DM",type:"Custom"};S.anim=true;render();return}
   if(b.hasAttribute("data-refresh")){load().then(function(){toast("Up to date")});return}
   if(b.hasAttribute("data-expopen")){S.expOpen=!S.expOpen;render();return}
   if(b.hasAttribute("data-askcancel")){S.confirmCancel=true;render();return}
@@ -744,12 +791,14 @@ document.addEventListener("submit",function(e){
       .catch(function(err){S.busy=false;S.pw="";render(err.code==="bad_password"?"That password didn't work.":err.message)});
   }
   if(e.target.id==="addForm"){
-    var o={source:val("a-source"),name:val("a-name"),instagram:val("a-ig"),email:val("a-email"),type:val("a-type"),design:val("a-design"),shape:val("a-shape"),length:val("a-length"),
-      sizes:val("a-sizes"),notes:val("a-notes"),delivery:val("a-delivery"),quote:val("a-quote"),address:val("a-address"),paid:val("a-paid"),due:val("a-due")};
-    if(!o.name){toast("Add a name",true);return}
-    S.add=o;
+    addSync();var a=S.add;
+    if(!a.name){toast("Add a name",true);return}
+    var it=addItems(a),first=a.sets.filter(function(x){return x.d||x.shape})[0]||{};
+    var o={source:a.source,name:a.name,instagram:a.instagram,email:a.email,phone:a.phone,type:a.type,shape:first.shape||"",length:first.length||"",
+      sizes:a.sizes,notes:a.notes,delivery:a.delivery||"Ship",address:(a.delivery||"Ship")==="Ship"?a.address:"",paid:!!a.paid,due:a.due,items:it};
     S.busy=true;render();
-    api("admin_add",{order:o}).then(function(j){S.busy=false;S.add=null;S.orders.push(j.order);S.tab=groupOf(j.order);render();toast("Added "+j.order["Order ID"]+" ♡")})
+    api("admin_add",{order:o}).then(function(j){S.busy=false;S.add=null;S.orders.push(j.order);S.tab=groupOf(j.order);
+      S.open=j.order;S.inv=defaultItems(j.order);S.anim=true;render();toast(j.order.Status==="Paid"?"Added "+j.order["Order ID"]+" ♡":"Added "+j.order["Order ID"]+". Now send the invoice ♡")})
       .catch(function(err){S.busy=false;render();toast(err.message,true)});
   }
   if(e.target.id==="custForm"){var cc=clients().filter(function(x){return x.key===S.cust})[0],sz=S.csz,has=sz&&(sz.L.concat(sz.R).some(Boolean));

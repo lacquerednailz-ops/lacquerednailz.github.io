@@ -263,6 +263,9 @@ input[type=url]{width:100%;min-height:48px;padding:12px 14px;border-radius:12px;
   body[data-step="type"] .kitpic{max-width:520px;align-self:center;width:100%}
 }
 .empty.soon{display:flex;align-items:center;justify-content:center;gap:10px}.empty.soon img{width:16px;height:auto}
+.xset{display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:18px;background:var(--card);box-shadow:0 0 0 1px var(--line)}
+.xset .xh{display:flex;justify-content:space-between;align-items:baseline}.xset h2{margin:0}
+.addset{align-self:flex-start;border:1px dashed rgba(101,83,117,.5);background:transparent;border-radius:999px;padding:11px 18px;font:600 14px 'Hanken Grotesk',sans-serif;color:var(--obsidian);cursor:pointer}
 </style>
 </head>
 <body>
@@ -372,6 +375,7 @@ var ART = {
    STATE
    ===================================================================== */
 var S = {
+  extra: [],
   step: 0, type: "", collection: "", design: "", bag: [], links: "", shots: [], filter: "all", changeFit: false, tier: "", notes: "",
   inspo: [], shape: "", length: "", sizeMethod: "", sizesL: ["","","","",""], sizesR: ["","","","",""], sizePhotos: [],
   origOrder: "", replaceWhich: "",
@@ -493,7 +497,12 @@ V.details = function(){
   return '<div class="intro"><h1>Tell me your vision</h1><p class="lead">Pick the tier closest to your idea. I\'ll send a final quote after I review it.</p></div>'+
   '<div class="opts">'+TIERS.map(function(t,i){var pr=priceOf(t.k);return '<button type="button" class="tier t'+(i+1)+'" data-tier="'+t.k+'" aria-pressed="'+(S.tier===t.k)+'"><span class="tx"><span class="tn">'+esc(t.t.toUpperCase())+'</span><small>'+esc(t.d)+'</small></span><span class="pr"><em>FROM</em><b>'+(pr==null?"TBA":"$"+pr)+'</b></span></button>'}).join("")+'</div>'+
   '<div class="group"><h2>Inspiration photos</h2>'+uploader("inspo",S.inspo,MAX_INSPO,"Add inspo photos")+'</div>'+
-  '<label class="f" for="notes">Describe your design <span class="opt-l">(colors, charms, finish…)</span><textarea id="notes" data-bind="notes" placeholder="e.g. black chrome with silver crosses on the ring fingers">'+esc(S.notes)+'</textarea></label>';
+  '<label class="f" for="notes">Describe your design'+(S.extra.length?' (set 1)':'')+' <span class="opt-l">(colors, charms, finish…)</span><textarea id="notes" data-bind="notes" placeholder="e.g. black chrome with silver crosses on the ring fingers">'+esc(S.notes)+'</textarea></label>'+
+  S.extra.map(function(x,i){return '<div class="xset"><div class="xh"><h2>Set '+(i+2)+'</h2><button type="button" class="linkbtn" data-xrm="'+i+'">Remove</button></div>'+
+    '<label class="f">Tier<select data-x="'+i+'" data-k="tier"><option value="" disabled hidden'+(x.tier?'':' selected')+'>Pick a tier</option>'+TIERS.map(function(t){var pr=priceOf(t.k);return '<option value="'+t.k+'"'+(x.tier===t.k?' selected':'')+'>'+esc(t.t)+(pr!=null?' · from $'+pr:'')+'</option>'}).join("")+'</select></label>'+
+    '<label class="f">Describe this set<textarea data-x="'+i+'" data-k="notes" placeholder="Colors, charms, finish… or “same as set 1 but in pink”">'+esc(x.notes)+'</textarea></label></div>'}).join("")+
+  '<button type="button" class="addset" data-xadd>+ Add another custom set</button>'+
+  (S.extra.length?'<p class="hint">Your inspo photos can cover all your sets. Mention which photo goes with which set.</p>':'');
 };
 function sizeGrid(hand, arr){
   return '<div class="group"><h2>'+hand+' hand</h2><div class="sizes">'+FINGERS.map(function(f,i){
@@ -505,6 +514,11 @@ function selectOf(id,k,list,val){
 }
 V.fit = function(){
   var m=S.sizeMethod, sets=S.type==="premade"?bagSets():[];
+  if(S.type==="custom"&&S.extra.length){var cs=[{tier:S.tier,shape:S.shape,length:S.length}].concat(S.extra);
+    var cselect=function(i,k,list,val){return '<select aria-label="'+k+' for set '+(i+1)+'" data-cset="'+i+'" data-k="'+k+'"><option value="" disabled hidden'+(val?'':' selected')+'>'+(k==="shape"?"Shape":"Length")+'</option>'+list.map(function(x){return '<option'+(x===val?' selected':'')+'>'+x+'</option>'}).join("")+'</select>'};
+    var tierName=function(k){var t=TIERS.filter(function(z){return z.k===k})[0];return t?t.t.split(" — ")[0]:""};
+    return '<div class="intro"><h1>Shape, length &amp; sizes</h1></div><div class="group"><h2>Your sets</h2>'+cs.map(function(x,i){return '<div class="bagrow"><span class="th"><img class="sp" src="'+ART.sparkleDark+'" alt=""></span><div><b>Custom set '+(i+1)+'</b><small>'+esc(tierName(x.tier))+'</small><div class="sel">'+cselect(i,"shape",SHAPES,x.shape)+cselect(i,"length",LENGTHS,x.length)+'</div></div></div>'}).join("")+'</div>'+
+      V.fitSizes(m);}
   var fitHtml = sets.length ?
     '<div class="group"><h2>Your sets</h2>'+sets.map(function(x){var c=colOf(x.d.collection)||{t:""};
       return '<div class="bagrow"><span class="th">'+(x.d.img?'<img src="'+esc(x.d.img)+'" alt="">':'<img class="sp" src="'+ART.sparkleDark+'" alt="">')+'</span><div><b>'+esc(x.d.name)+'</b><small>'+esc(c.t)+
@@ -512,8 +526,10 @@ V.fit = function(){
     (fitChanged()?'<p class="note">Changing the shape or length is free, but it may change how the design looks. ♡</p>':'')+'</div>' :
     '<div class="group"><h2>Shape</h2><div class="chips">'+chips("data-shape",SHAPES,S.shape)+'</div></div>'+
     '<div class="group"><h2>Length</h2><div class="seg">'+chips("data-length",LENGTHS,S.length)+'</div></div>';
-  return '<div class="intro"><h1>Shape, length &amp; sizes</h1></div>'+ fitHtml +
-  '<div class="group"><h2>Your sizes</h2><div class="opts">'+
+  return '<div class="intro"><h1>Shape, length &amp; sizes</h1></div>'+ fitHtml + V.fitSizes(m);
+};
+V.fitSizes = function(m){
+  return '<div class="group"><h2>Your sizes</h2><div class="opts">'+
     opt("data-sizemethod","have",m==="have",IC.ruler,"I know my sizes","From a Lacquered Nailz sizing kit")+
     opt("data-sizemethod","photo",m==="photo",IC.camera.replace('width="20" height="20"','width="22" height="22"'),"Photo sizing","Photos of your nails next to a coin · estimate only")+
   '</div><p class="hint" style="margin-top:10px">Not sure of your sizes? <button type="button" class="linkbtn" data-tokit>Get a sizing kit first'+(priceOf("sizing_kit")!=null?' ('+money(priceOf("sizing_kit"))+')':'')+'</button></p></div>'+
@@ -555,17 +571,18 @@ function summaryRows(){
   if(S.type==="premade"){bagSets().forEach(function(x,i){r.push([S.bag.length>1?"Set "+(i+1):"Set",x.d.name+" · "+x.item.shape+", "+x.item.length])});
     if(S.links.trim())r.push(["Link",S.links.trim()]);if(S.shots.length)r.push(["Screenshots",String(S.shots.length)]);
     if(S.design.trim())r.push([S.bag.length?"Also asked about":"Set",S.design]);}
-  if(S.type==="custom"){r.push(["Tier",tier?tier.t:""]);r.push(["Inspo photos",String(S.inspo.length)]);}
+  if(S.type==="custom"){if(S.extra.length){customSets().forEach(function(x,i){r.push(["Set "+(i+1),x.tierT+" · "+x.shape+", "+x.length])})}else r.push(["Tier",tier?tier.t:""]);r.push(["Inspo photos",String(S.inspo.length)]);}
   if(S.type==="replacement"){r.push(["Original order",S.origOrder]);}
-  if(S.type!=="replacement"&&!(S.type==="premade"&&S.bag.length)){r.push(["Shape",S.shape]);r.push(["Length",S.length]);}
+  if(S.type!=="replacement"&&!(S.type==="premade"&&S.bag.length)&&!(S.type==="custom"&&S.extra.length)){r.push(["Shape",S.shape]);r.push(["Length",S.length]);}
   if(S.type==="premade"||S.type==="custom")r.push(["Sizing",S.sizeMethod==="have"?"From sizing kit":"Photo sizing ("+S.sizePhotos.length+" photos)"]);
   r.push(["Delivery",S.delivery==="ship"?"Ship to "+[S.city,S.state].filter(Boolean).join(", "):"Local pickup (South Bay)"]);
   return r;
 }
+function customSets(){return [{tier:S.tier,notes:S.notes,shape:S.shape,length:S.length}].concat(S.extra).map(function(x){var t=TIERS.filter(function(z){return z.k===x.tier})[0]||{t:""};return {tier:x.tier,tierT:t.t,notes:x.notes,shape:x.shape,length:x.length,price:priceOf(x.tier)}})}
 function estimate(){
   var base=null, from=false;
   if(S.type==="premade"){var ps=bagSets().map(function(x){return designPrice(x.d)});base=ps.length&&ps.every(function(v){return v!=null})&&!S.design.trim()&&!S.links.trim()&&!S.shots.length?ps.reduce(function(a,v){return a+v},0):null;}
-  if(S.type==="custom"){base=priceOf(S.tier);from=true}
+  if(S.type==="custom"){var tps=[S.tier].concat(S.extra.map(function(x){return x.tier})).map(priceOf);base=tps.every(function(v){return v!=null})?tps.reduce(function(a,v){return a+v},0):null;from=true}
   if(S.type==="kit")base=priceOf("sizing_kit");
   if(S.type==="replacement")return {text:"Quote", note:"Priced by your original set. I'll send a quote."};
   if(base==null)return {text:"TBA", note:"I'll confirm the price in your invoice."};
@@ -632,8 +649,10 @@ function validate(){
   var c=cur();
   if(c==="type"&&!S.type)return "Pick what you're ordering.";
   if(c==="details"&&S.type==="premade"){if(!S.bag.length&&!S.design.trim()&&!S.links.trim()&&!S.shots.length)return DESIGNS.length?"Add a set to your bag to continue.":"Paste a link, add a screenshot or describe the set you want.";}
-  if(c==="details"&&S.type==="custom"){if(!S.tier)return "Pick the tier closest to your idea.";if(!S.notes.trim()&&!S.inspo.length)return "Add an inspo photo or describe your design.";}
+  if(c==="details"&&S.type==="custom"){if(!S.tier)return "Pick the tier closest to your idea.";if(!S.notes.trim()&&!S.inspo.length)return "Add an inspo photo or describe your design.";
+    for(var xi=0;xi<S.extra.length;xi++){if(!S.extra[xi].tier)return "Pick a tier for set "+(xi+2)+".";if(!S.extra[xi].notes.trim())return "Describe set "+(xi+2)+", or remove it.";}}
   if(c==="fit"&&S.type==="premade"&&S.bag.length){if(S.bag.some(function(x){return !x.shape||!x.length}))return "Pick a shape and length for each set.";}
+  else if(c==="fit"&&S.type==="custom"&&S.extra.length){if(!S.shape||!S.length||S.extra.some(function(x){return !x.shape||!x.length}))return "Pick a shape and length for each set.";}
   else if(c==="fit"||c==="kitfit"){if(!S.shape)return "Pick a shape.";if(!S.length)return "Pick a length.";}
   if(c==="fit"){
     if(!S.sizeMethod)return "Choose how you'll give your sizes.";
@@ -673,10 +692,13 @@ app.addEventListener("click",function(e){
   if(b.hasAttribute("data-design")){var d=designOf(b.getAttribute("data-design"));
     if(inBag(d.id))S.bag=S.bag.filter(function(x){return x.id!==d.id});else S.bag.push({id:d.id,shape:d.shape||"",length:d.length||""});
     render();return}
+  if(b.hasAttribute("data-xadd")){S.extra.push({tier:S.tier||"",notes:"",shape:S.shape||"",length:S.length||""});render();return}
+  if(b.hasAttribute("data-xrm")){S.extra.splice(+b.getAttribute("data-xrm"),1);render();return}
   if(b.hasAttribute("data-rm")){var kind=b.getAttribute("data-rm");photoList(kind).splice(+b.getAttribute("data-i"),1);render();return}
 });
 app.addEventListener("input",function(e){
   var t=e.target;
+  if(t.hasAttribute("data-x")&&t.tagName==="TEXTAREA"){S.extra[+t.getAttribute("data-x")].notes=t.value;return}
   if(t.hasAttribute("data-size")){(t.getAttribute("data-size")==="L"?S.sizesL:S.sizesR)[+t.getAttribute("data-i")]=t.value.replace(/[^0-9]/g,"");return}
   var k=t.getAttribute("data-bind");if(!k)return;
   if(t.type==="checkbox"){S[k]=t.checked;if(k==="changeFit")render();}
@@ -686,6 +708,8 @@ app.addEventListener("change",function(e){
   var t=e.target;
   if(t.type==="checkbox"&&t.getAttribute("data-bind")){S[t.getAttribute("data-bind")]=t.checked;if(t.getAttribute("data-bind")==="changeFit")render();}
   if(t.hasAttribute("data-upload"))addPhotos(t.getAttribute("data-upload"),t.files);
+  if(t.hasAttribute("data-x")&&t.tagName==="SELECT"){S.extra[+t.getAttribute("data-x")].tier=t.value;return}
+  if(t.hasAttribute("data-cset")){var ci=+t.getAttribute("data-cset"),ck=t.getAttribute("data-k");if(ci===0)S[ck]=t.value;else S.extra[ci-1][ck]=t.value;return}
   if(t.hasAttribute("data-item")){var it=inBag(t.getAttribute("data-item"));if(it){it[t.getAttribute("data-k")]=t.value;render()}}
 });
 document.addEventListener("click",function(e){
@@ -737,8 +761,9 @@ function payload(){
     type:S.type,
     collection:bagSets().map(function(x){return (colOf(x.d.collection)||{}).t}).filter(function(v,i,a){return a.indexOf(v)===i}).join(", "),
     design:bagSets().map(function(x){return x.d.name+" ("+x.item.shape+", "+x.item.length+")"}).concat(S.design.trim()?["Also asked about: "+S.design.trim()]:[]).join("; "),
-    changeFit:S.type==="premade"&&fitChanged(), tier:tier?tier.t:"",
-    notes:S.type==="replacement"?("Which nails: "+S.replaceWhich):S.notes, origOrder:S.origOrder,
+    changeFit:S.type==="premade"&&fitChanged(), tier:S.type==="custom"&&S.extra.length?customSets().map(function(x,i){return "Set "+(i+1)+": "+x.tierT}).join("; "):(tier?tier.t:""),
+    items:S.type==="custom"&&S.extra.length?customSets().map(function(x,i){return {d:"Custom set "+(i+1)+" · "+x.tierT.split(" — ")[0]+" ("+x.shape+", "+x.length+")",a:x.price||""}}).concat(S.delivery==="ship"?[{d:"Shipping",a:priceOf("shipping")||""}]:[]):[],
+    notes:S.type==="replacement"?("Which nails: "+S.replaceWhich):S.type==="custom"&&S.extra.length?customSets().map(function(x,i){return "Set "+(i+1)+" ("+x.shape+", "+x.length+"): "+x.notes}).join("\n"):S.notes, origOrder:S.origOrder,
     shape:S.type==="premade"&&S.bag.length?"":S.shape, length:S.type==="premade"&&S.bag.length?"":S.length, sizeMethod:S.type==="premade"||S.type==="custom"?(S.sizeMethod==="have"?"Sizing kit":"Photo"):"", sizes:sizes,
     name:S.name.trim(), email:S.email.trim(), instagram:S.ig.trim(), phone:S.phone.trim(),
     delivery:S.delivery==="ship"?"Ship":"Pickup",
